@@ -19,12 +19,12 @@ const ORBIT_SAMPLES: u32 = 100;
 pub type Address = u32;
 
 #[derive(Debug)]
-pub struct Sattelite {
+pub struct Satellite {
     pub address: Address,
     pub epoch: Epoch,
 }
 
-impl Sattelite {
+impl Satellite {
     pub fn position(&self, orbit: &Orbit<'_>, time_sec: f64) -> DVec3 {
         let sec_per_orbit = orbit.period();
         let time_since_epoch_sec = time_sec - self.epoch.time_0;
@@ -39,7 +39,7 @@ impl Sattelite {
 #[derive(Debug)]
 pub struct SatelliteGroup<'a> {
     pub orbit: Orbit<'a>,
-    pub satellites: Vec<Sattelite>,
+    pub satellites: Vec<Satellite>,
 }
 
 #[derive(Debug)]
@@ -60,7 +60,7 @@ impl<'a> Constellation<'a> {
                     0.0,
                 );
                 let satellites = (0..sats_per_group)
-                    .map(|i| Sattelite {
+                    .map(|i| Satellite {
                         address: u32::from_be_bytes([0, 0, group, i]),
                         epoch: Epoch::new(
                             i as f64 / sats_per_group as f64,
