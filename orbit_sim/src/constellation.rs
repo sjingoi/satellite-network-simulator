@@ -4,7 +4,7 @@ use std::{
 };
 
 use glam::{DAffine3, DVec3};
-use kiss3d::{color::{GRAY}, renderer::Polyline3d};
+use kiss3d::{color::GRAY, renderer::Polyline3d};
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
@@ -61,7 +61,7 @@ impl<'a> Constellation<'a> {
                 );
                 let satellites = (0..sats_per_group)
                     .map(|i| Sattelite {
-                        address: u32::from_be_bytes([0, 0, group, i]), 
+                        address: u32::from_be_bytes([0, 0, group, i]),
                         epoch: Epoch::new(
                             i as f64 / sats_per_group as f64,
                             orbit.period() * TAU * group as f64 / (sats_per_group as f64).powi(2),
@@ -95,19 +95,20 @@ impl<'a> Constellation<'a> {
             .collect()
     }
 
-    pub fn topology(&self, time: f64, min_range: f64, max_range: f64) -> Topology {
+    pub fn topology(&self, time: f64, min_range: f64, max_range: f64, max_nbr: usize) -> Topology {
         let satellites: Vec<(Address, DVec3)> = self
             .groups
             .iter()
             .flat_map(|group| {
-                group
-                    .satellites
-                    .iter()
-                    .map(move |satellite| (satellite.address, satellite.position(&group.orbit, time)))
+                group.satellites.iter().map(move |satellite| {
+                    (satellite.address, satellite.position(&group.orbit, time))
+                })
             })
             .collect();
-        let mut neighbors: HashMap<Address, Vec<Address>> =
-            satellites.iter().map(|(address, _)| (*address, Vec::new())).collect();
+        let mut neighbors: HashMap<Address, Vec<Address>> = satellites
+            .iter()
+            .map(|(address, _)| (*address, Vec::new()))
+            .collect();
 
         let min_range_sqr = min_range.powi(2);
         let max_range_sqr = max_range.powi(2);
@@ -115,7 +116,11 @@ impl<'a> Constellation<'a> {
         for (i, &(id_a, position_a)) in satellites.iter().enumerate() {
             for &(id_b, position_b) in &satellites[i + 1..] {
                 let dist_sqr = position_a.distance_squared(position_b);
-                if min_range_sqr <= dist_sqr && dist_sqr <= max_range_sqr {
+                if min_range_sqr <= dist_sqr
+                    && dist_sqr <= max_range_sqr
+                    && neighbors[&id_a].len() < max_nbr
+                    && neighbors[&id_b].len() < max_nbr
+                {
                     neighbors.get_mut(&id_a).unwrap().push(id_b);
                     neighbors.get_mut(&id_b).unwrap().push(id_a);
                 }
