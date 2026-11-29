@@ -4,7 +4,7 @@ use std::{
 };
 
 use glam::{DAffine3, DVec3};
-use kiss3d::{color::YELLOW, renderer::Polyline3d};
+use kiss3d::{color::{GRAY}, renderer::Polyline3d};
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
@@ -88,8 +88,8 @@ impl<'a> Constellation<'a> {
                 verts.push(verts[0]);
 
                 Polyline3d::new(verts)
-                    .with_color(YELLOW)
-                    .with_width(0.5)
+                    .with_color(GRAY)
+                    .with_width(0.25)
                     .with_perspective(false)
             })
             .collect()
