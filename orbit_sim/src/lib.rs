@@ -1,4 +1,4 @@
-use crate::{constellation::{Address}, visualizer::{NUM_GROUPS, NUM_SAT_PER_GROUP}};
+use crate::constellation::Address;
 
 mod orbits;
 mod utils;
@@ -34,12 +34,31 @@ pub extern "C" fn sim_packet_loss(_source: Address, _target: Address, _time_s: f
 
 /// Returns the neighbour of `node` that a packet headed for `dest` should be forwarded to at `time_s` (seconds).
 #[unsafe(no_mangle)]
-pub extern "C" fn next_hop(_node: Address, _dest: Address, _time_s: f64) -> Address {
-    // Forward to a random node
-    let group = rand::random_range(0..NUM_GROUPS);
-    let sat = rand::random_range(0..NUM_SAT_PER_GROUP);
+pub extern "C" fn next_hop(node: Address, dest: Address, _time_s: f64) -> Address {
+    // Temporary static forwarding table for the topology:
+    //
+    //   1.0 ------- 0.0 -------- 0.1
+    //
+    // Entries are (node, dest) -> next hop.
+    const A: Address = u32::from_be_bytes([67, 0, 1, 0]);
+    const B: Address = u32::from_be_bytes([67, 0, 0, 0]);
+    const C: Address = u32::from_be_bytes([67, 0, 0, 1]);
+    const STATIC_TABLE: [(Address, Address, Address); 6] = [
+        // node  dest   next hop
+        (A, B, B),
+        (A, C, B),
+        (B, A, A),
+        (B, C, C),
+        (C, B, B),
+        (C, A, B),
+    ];
 
-    u32::from_be_bytes([0, 0, group, sat])
+    STATIC_TABLE
+        .iter()
+        .find(|&&(n, d, _)| n == node && d == dest)
+        .map(|&(_, _, hop)| hop)
+        // No entry (e.g. dest == node, or unknown node): send straight to the destination.
+        .unwrap_or(dest)
 }
 
 #[unsafe(no_mangle)]
