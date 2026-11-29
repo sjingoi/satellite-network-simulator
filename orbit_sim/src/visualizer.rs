@@ -79,7 +79,7 @@ async fn visualize_async() {
                 Vec3::new(start.x as f32, start.y as f32, start.z as f32),
                 Vec3::new(end.x as f32, end.y as f32, end.z as f32),
                 LIME_GREEN,
-                1.5,
+                0.5,
                 false,
             );
         }
@@ -89,7 +89,7 @@ async fn visualize_async() {
         for group in &constellation.groups {
             for sat in &group.satellites {
                 let sat_pos = sat.position(&group.orbit, time_elapsed) / SCALE;
-                window.draw_point(Vec3::new(sat_pos.x as f32, sat_pos.y as f32, sat_pos.z as f32), YELLOW, 4.0);
+                window.draw_point(Vec3::new(sat_pos.x as f32, sat_pos.y as f32, sat_pos.z as f32), YELLOW, 6.0);
             }
         }
 
