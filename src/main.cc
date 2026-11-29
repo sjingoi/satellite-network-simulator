@@ -24,7 +24,7 @@ void InstallStack(Ptr<Node> node)
     node->AggregateObject(CreateObject<UdpL4Protocol>());
     node->AggregateObject(CreateObject<TcpL4Protocol>());
 
-    Ptr<Ipv4StaticRouting> rt = CreateObject<Ipv4StaticRouting>();
+    Ptr<Ipv4SatRouting> rt = CreateObject<Ipv4SatRouting>();
     ipv4->SetRoutingProtocol(rt);
 
     Ptr<ArpL3Protocol> arp = node->GetObject<ArpL3Protocol>();
@@ -49,7 +49,7 @@ Mac48Address MacFromAddress32(Address32 addr)
 }
 
 Address32 stoa(const char *address) {
-    return Ipv4Address("67.0.0.1").Get();
+    return Ipv4Address(address).Get();
 }
 
 int main() {
@@ -103,10 +103,10 @@ int main() {
         ipv4->SetUp(if_idx);
 
         auto p = ipv4->GetRoutingProtocol();
-        auto s = ns3::DynamicCast<Ipv4StaticRouting>(p);
-        s->AddHostRouteTo(Ipv4Address("67.0.0.0"), if_idx);
-        s->AddHostRouteTo(Ipv4Address("67.0.0.1"), if_idx);
-        s->AddHostRouteTo(Ipv4Address("67.0.1.0"), if_idx);
+        // auto s = ns3::DynamicCast<Ipv4StaticRouting>(p);
+        // s->AddHostRouteTo(Ipv4Address("67.0.0.0"), if_idx);
+        // s->AddHostRouteTo(Ipv4Address("67.0.0.1"), if_idx);
+        // s->AddHostRouteTo(Ipv4Address("67.0.1.0"), if_idx);
     }
 
 

@@ -63,6 +63,13 @@ class Ipv4SatRouting : public Ipv4RoutingProtocol
 
   protected:
     void DoDispose() override;
+
+    /**
+     * @brief Ipv4 reference.
+     */
+    Ptr<Ipv4> m_ipv4;
+
+    // std::unordered_map<Address32, Ptr<Node>> node_by_addr;
 };
 
 } // Namespace ns3

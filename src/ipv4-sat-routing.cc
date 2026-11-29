@@ -10,6 +10,9 @@
 
 #include <ns3/packet.h>
 #include <ns3/node.h>
+#include <ns3/core-module.h>
+
+#include <orbit-sim.h>
 
 #include <iostream>
 
@@ -28,7 +31,7 @@ Ipv4SatRouting::GetTypeId()
     return tid;
 }
 
-Ipv4SatRouting::Ipv4SatRouting()
+Ipv4SatRouting::Ipv4SatRouting() : m_ipv4(nullptr)
 {
     std::cout << "Ipv4SatRouting::Ipv4SatRouting called" << std::endl;
     // Constructor
@@ -41,8 +44,24 @@ Ipv4SatRouting::RouteOutput(Ptr<Packet> p,
                                Socket::SocketErrno& sockerr)
 {
     std::cout << "Ipv4SatRouting::RouteOutput called" << std::endl;
+    NS_ASSERT(m_ipv4->GetNInterfaces() == 2); 
+    NS_ASSERT(m_ipv4->GetNAddresses(1) == 1);
+
     // Add route output logic
-    return Create<Ipv4Route>();
+    
+    double_t time = Simulator::Now().GetSeconds();
+    Address32 local_addr = m_ipv4->GetAddress(1, 0).GetAddress().Get();
+    Address32 dest_addr = header.GetDestination().Get();
+    
+    Address32 next_hop_addr = next_hop(local_addr, dest_addr, time);
+    
+    auto route = Create<Ipv4Route>();
+    route->SetGateway(Ipv4Address(next_hop_addr));
+    route->SetDestination(Ipv4Address(dest_addr));
+    route->SetSource(Ipv4Address(local_addr));
+    route->SetOutputDevice(oif ? oif : m_ipv4->GetNetDevice(1)); // For now we only have one output device   
+    
+    return route;
 }
 
 bool
@@ -56,7 +75,7 @@ Ipv4SatRouting::RouteInput(Ptr<const Packet> p,
 {
     std::cout << "Ipv4SatRouting::RouteInput called" << std::endl;
     // Add route input logic
-    return true;
+    return false;
 }
 
 Ipv4SatRouting::~Ipv4SatRouting()
@@ -90,8 +109,9 @@ Ipv4SatRouting::NotifyInterfaceDown(uint32_t i)
 void
 Ipv4SatRouting::NotifyAddAddress(uint32_t interface, Ipv4InterfaceAddress address)
 {
-    std::cout << "Ipv4SatRouting::NotifyAddAddress called" << std::endl;
-    // Add notify add address logic
+    std::cout << "Ipv4SatRouting::NotifyAddAddress called: if " << interface << " addr ";
+    address.GetAddress().Print(std::cout);
+    std::cout << std::endl;
 }
 
 void
@@ -105,7 +125,21 @@ void
 Ipv4SatRouting::SetIpv4(Ptr<Ipv4> ipv4)
 {
     std::cout << "Ipv4SatRouting::SetIpv4 called" << std::endl;
-    // Add set upv4 logic
+    NS_ASSERT(!m_ipv4 && ipv4);
+    // Note: SetIpv4 is called from SetRoutingProtocol, before any non-loopback
+    // interfaces/addresses exist. Don't touch interface 1 here.
+    m_ipv4 = ipv4;
+    for (uint32_t i = 0; i < m_ipv4->GetNInterfaces(); i++)
+    {
+        if (m_ipv4->IsUp(i))
+        {
+            NotifyInterfaceUp(i);
+        }
+        else
+        {
+            NotifyInterfaceDown(i);
+        }
+    }
 }
 
 // Formatted like output of "route -n" command
