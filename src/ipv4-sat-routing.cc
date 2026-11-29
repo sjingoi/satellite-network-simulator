@@ -14,8 +14,6 @@
 
 #include <orbit-sim.h>
 
-#include <iostream>
-
 namespace ns3
 {
 
@@ -31,11 +29,8 @@ Ipv4SatRouting::GetTypeId()
     return tid;
 }
 
-Ipv4SatRouting::Ipv4SatRouting() : m_ipv4(nullptr)
-{
-    // std::cout << "Ipv4SatRouting::Ipv4SatRouting called" << std::endl;
-    // Constructor
-}
+Ipv4SatRouting::Ipv4SatRouting() : m_ipv4(nullptr) {}
+Ipv4SatRouting::~Ipv4SatRouting() {}
 
 Ptr<Ipv4Route>
 Ipv4SatRouting::RouteOutput(Ptr<Packet> p,
@@ -85,7 +80,7 @@ Ipv4SatRouting::RouteInput(Ptr<const Packet> p,
     Address32 dest_addr = ipHeader.GetDestination().Get();
     uint32_t iif = m_ipv4->GetInterfaceForDevice(idev);
 
-    if (dest_addr == local_addr || dest_addr == loopback_addr, iif)
+    if (dest_addr == local_addr || dest_addr == loopback_addr)
     {
         // This packet is destined for our node, deliver it locally
         if (lcb.IsNull()) {
@@ -112,48 +107,23 @@ Ipv4SatRouting::RouteInput(Ptr<const Packet> p,
     return true;
 }
 
-Ipv4SatRouting::~Ipv4SatRouting()
-{
-    // std::cout << "Ipv4SatRouting::~Ipv4SatRouting called" << std::endl;
-    NS_LOG_FUNCTION(this);
-}
-
 void
 Ipv4SatRouting::DoDispose()
 {
-    // std::cout << "Ipv4SatRouting::DoDispose called" << std::endl;
-    // Add dispose logic
     Ipv4RoutingProtocol::DoDispose();
 }
 
 void
-Ipv4SatRouting::NotifyInterfaceUp(uint32_t i)
-{
-    // std::cout << "Ipv4SatRouting::NotifyInterfaceUp called" << std::endl;
-    // Add notify interface up logic
-}
+Ipv4SatRouting::NotifyInterfaceUp(uint32_t i) {}
 
 void
-Ipv4SatRouting::NotifyInterfaceDown(uint32_t i)
-{
-    // std::cout << "Ipv4SatRouting::NotifyInterfaceDown called" << std::endl;
-    // Add notify interface down logic
-}
+Ipv4SatRouting::NotifyInterfaceDown(uint32_t i) {}
 
 void
-Ipv4SatRouting::NotifyAddAddress(uint32_t interface, Ipv4InterfaceAddress address)
-{
-    // std::cout << "Ipv4SatRouting::NotifyAddAddress called: if " << interface << " addr ";
-    address.GetAddress().Print(std::cout);
-    std::cout << std::endl;
-}
+Ipv4SatRouting::NotifyAddAddress(uint32_t interface, Ipv4InterfaceAddress address) {}
 
 void
-Ipv4SatRouting::NotifyRemoveAddress(uint32_t interface, Ipv4InterfaceAddress address)
-{
-    // std::cout << "Ipv4SatRouting::NotifyRemoveAddress called" << std::endl;
-    // Add notify add address logic
-}
+Ipv4SatRouting::NotifyRemoveAddress(uint32_t interface, Ipv4InterfaceAddress address) {}
 
 void
 Ipv4SatRouting::SetIpv4(Ptr<Ipv4> ipv4)
