@@ -66,7 +66,7 @@ int main() {
 
     auto csma = CreateObject<CsmaChannel>();
     csma->SetAttribute("DataRate", StringValue("1Mbps"));
-    csma->SetAttribute("Delay", StringValue("2ms"));
+    csma->SetAttribute("Delay", StringValue("50ms"));
     // csma.SetChannelAttribute("DataRate", StringValue("1Mbps"));
     // csma.SetChannelAttribute("Delay", StringValue("2ms"));
     // NetDeviceContainer devices = csma->Install(nodes);
@@ -114,12 +114,12 @@ int main() {
     // address.SetBase("10.1.1.0", "255.255.255.0");
     // Ipv4InterfaceContainer interfaces = address.Assign(devices);
 
-    PingHelper ping = PingHelper(Ipv4Address("67.0.0.1"));
+    PingHelper ping = PingHelper(Ipv4Address("67.0.1.0"));
     ping.SetAttribute("Count", UintegerValue(6));
     ping.SetAttribute("Interval", TimeValue(Seconds(1)));
 
     // auto node_to_ping = node_by_addr.at(node_addresses[0]);
-    ApplicationContainer app = ping.Install(node_by_addr.at(stoa("67.0.0.0")));
+    ApplicationContainer app = ping.Install(node_by_addr.at(stoa("67.0.0.1")));
     app.Start(Seconds(1.0));
     app.Stop(Seconds(20.0));
 
