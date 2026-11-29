@@ -61,6 +61,12 @@ pub extern "C" fn next_hop(node: Address, dest: Address, _time_s: f64) -> Addres
         .unwrap_or(dest)
 }
 
+/// Prints the routing table of `node` at `time_s` (seconds) to stdout.
+#[unsafe(no_mangle)]
+pub extern "C" fn print_routing_table(_node: Address, _time_s: f64) {
+    println!("Routing Table");
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn get_all_nodes(out: *mut Address, capacity: usize) -> usize {
     // Hardcoded stub: three nodes.

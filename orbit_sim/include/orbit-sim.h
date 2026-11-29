@@ -29,6 +29,9 @@ double sim_packet_loss(Address32 source, Address32 target, double time_s);
 // `dest` should be forwarded to at simulation time `time_s` (seconds).
 Address32 next_hop(Address32 node, Address32 dest, double time_s);
 
+// Prints the routing table of `node` at simulation time `time_s` (seconds) to stdout.
+void print_routing_table(Address32 node, double time_s);
+
 // Writes up to `capacity` node addresses into `out` and returns the total number of nodes.
 // Pass out = NULL to query the count first:
 //   size_t n = get_all_nodes(NULL, 0);

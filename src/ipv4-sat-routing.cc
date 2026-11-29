@@ -151,7 +151,16 @@ void
 Ipv4SatRouting::PrintRoutingTable(Ptr<OutputStreamWrapper> stream, Time::Unit unit) const
 {
     // std::cout << "Ipv4SatRouting::PrintRoutingTable called" << std::endl;
-    // Add printing routing table
+    NS_ASSERT(m_ipv4->GetNInterfaces() == 2);
+    NS_ASSERT(m_ipv4->GetNAddresses(1) == 1);
+
+    double_t time = Simulator::Now().GetSeconds();
+    Address32 local_addr = m_ipv4->GetAddress(1, 0).GetAddress().Get();
+
+    // Flush any pending C++ output so it doesn't interleave with Rust's stdout.
+    stream->GetStream()->flush();
+    std::cout.flush();
+    print_routing_table(local_addr, time);
 }
 
 } // namespace ns3
