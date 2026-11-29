@@ -37,6 +37,13 @@ impl Satellite {
 }
 
 #[derive(Debug)]
+pub struct Station {
+    pub address: Address,
+    pub latitude: f64,
+    pub longtitude: f64,
+}
+
+#[derive(Debug)]
 pub struct SatelliteGroup<'a> {
     pub orbit: Orbit<'a>,
     pub satellites: Vec<Satellite>,
@@ -45,10 +52,11 @@ pub struct SatelliteGroup<'a> {
 #[derive(Debug)]
 pub struct Constellation<'a> {
     pub groups: Vec<SatelliteGroup<'a>>,
+    pub stations: Vec<Station>,
 }
 
 impl<'a> Constellation<'a> {
-    pub fn new(planet: &'a Planet, groups: u8, sats_per_group: u8) -> Self {
+    pub fn new(planet: &'a Planet, stations: Vec<Station>, groups: u8, sats_per_group: u8) -> Self {
         let groups = (0..groups)
             .map(|group| {
                 let orbit = Orbit::new(
@@ -72,7 +80,7 @@ impl<'a> Constellation<'a> {
             })
             .collect();
 
-        Self { groups }
+        Self { groups, stations }
     }
 
     pub fn render_ellipses(&self, scale: f64) -> Vec<Polyline3d> {

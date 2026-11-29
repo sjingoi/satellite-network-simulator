@@ -1,7 +1,7 @@
 use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GREEN, LIME_GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, scene::SceneNode3d, window::Window};
 use std::{f64::consts::{PI, TAU}, path::Path, time::{SystemTime}};
 
-use crate::{constellation::Constellation, orbits::Planet};
+use crate::{constellation::{Constellation, Station}, orbits::Planet};
 
 const SCALE: f64 = 1e7;
 const TIME_SCALE: f64 = 1.0;
@@ -24,7 +24,30 @@ async fn visualize_async() {
         sr_day: 8.6164091e4,
     };
 
-    let constellation = Constellation::new(&earth, NUM_GROUPS, NUM_SAT_PER_GROUP);
+    let stations = vec![
+        Station {
+            address: 0x0001_0000,
+            latitude: 43.784423,
+            longtitude: -79.187419,
+        },
+        Station {
+            address: 0x0001_0001,
+            latitude: 14.599512,
+            longtitude: 120.984220,
+        },
+        Station {
+            address: 0x0001_0002,
+            latitude: 44.426767,
+            longtitude: 26.102538,
+        },
+        Station {
+            address: 0x0001_0003,
+            latitude: 6.894070,
+            longtitude: 79.902481,
+        },
+    ];
+
+    let constellation = Constellation::new(&earth, stations, NUM_GROUPS, NUM_SAT_PER_GROUP);
     let ellipses = constellation.render_ellipses(SCALE);
 
     // Plot
