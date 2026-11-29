@@ -33,7 +33,7 @@ Ipv4SatRouting::GetTypeId()
 
 Ipv4SatRouting::Ipv4SatRouting() : m_ipv4(nullptr)
 {
-    std::cout << "Ipv4SatRouting::Ipv4SatRouting called" << std::endl;
+    // std::cout << "Ipv4SatRouting::Ipv4SatRouting called" << std::endl;
     // Constructor
 }
 
@@ -43,7 +43,7 @@ Ipv4SatRouting::RouteOutput(Ptr<Packet> p,
                                Ptr<NetDevice> oif,
                                Socket::SocketErrno& sockerr)
 {
-    std::cout << "Ipv4SatRouting::RouteOutput called" << std::endl;
+    // std::cout << "Ipv4SatRouting::RouteOutput called" << std::endl;
     NS_ASSERT(m_ipv4->GetNInterfaces() == 2); 
     NS_ASSERT(m_ipv4->GetNAddresses(1) == 1);
 
@@ -52,7 +52,7 @@ Ipv4SatRouting::RouteOutput(Ptr<Packet> p,
     double_t time = Simulator::Now().GetSeconds();
     Address32 local_addr = m_ipv4->GetAddress(1, 0).GetAddress().Get();
     Address32 dest_addr = header.GetDestination().Get();
-    
+
     Address32 next_hop_addr = next_hop(local_addr, dest_addr, time);
     
     auto route = Create<Ipv4Route>();
@@ -73,21 +73,55 @@ Ipv4SatRouting::RouteInput(Ptr<const Packet> p,
                               const LocalDeliverCallback& lcb,
                               const ErrorCallback& ecb)
 {
-    std::cout << "Ipv4SatRouting::RouteInput called" << std::endl;
+    // std::cout << "Ipv4SatRouting::RouteInput called" << std::endl;
+    NS_ASSERT(m_ipv4->GetNInterfaces() == 2); 
+    NS_ASSERT(m_ipv4->GetNAddresses(1) == 1);
+
     // Add route input logic
-    return false;
+
+    double_t time = Simulator::Now().GetSeconds();
+    Address32 loopback_addr = m_ipv4->GetAddress(0, 0).GetAddress().Get();
+    Address32 local_addr = m_ipv4->GetAddress(1, 0).GetAddress().Get();
+    Address32 dest_addr = ipHeader.GetDestination().Get();
+    uint32_t iif = m_ipv4->GetInterfaceForDevice(idev);
+
+    if (dest_addr == local_addr || dest_addr == loopback_addr, iif)
+    {
+        // This packet is destined for our node, deliver it locally
+        if (lcb.IsNull()) {
+            return false; // Drop packet if callback is invalid
+        } else {
+            lcb(p, ipHeader, iif);
+            return true;
+        }
+    }  
+    
+    Address32 next_hop_addr = next_hop(local_addr, dest_addr, time);
+    
+    auto route = Create<Ipv4Route>();
+    route->SetGateway(Ipv4Address(next_hop_addr));
+    route->SetDestination(Ipv4Address(dest_addr));
+    route->SetSource(Ipv4Address(local_addr));
+    route->SetOutputDevice(m_ipv4->GetNetDevice(1)); // For now we only have one output device
+
+    if (ucb.IsNull()) {
+        return false; // Drop packet
+    }
+
+    ucb(route, p, ipHeader);
+    return true;
 }
 
 Ipv4SatRouting::~Ipv4SatRouting()
 {
-    std::cout << "Ipv4SatRouting::~Ipv4SatRouting called" << std::endl;
+    // std::cout << "Ipv4SatRouting::~Ipv4SatRouting called" << std::endl;
     NS_LOG_FUNCTION(this);
 }
 
 void
 Ipv4SatRouting::DoDispose()
 {
-    std::cout << "Ipv4SatRouting::DoDispose called" << std::endl;
+    // std::cout << "Ipv4SatRouting::DoDispose called" << std::endl;
     // Add dispose logic
     Ipv4RoutingProtocol::DoDispose();
 }
@@ -95,21 +129,21 @@ Ipv4SatRouting::DoDispose()
 void
 Ipv4SatRouting::NotifyInterfaceUp(uint32_t i)
 {
-    std::cout << "Ipv4SatRouting::NotifyInterfaceUp called" << std::endl;
+    // std::cout << "Ipv4SatRouting::NotifyInterfaceUp called" << std::endl;
     // Add notify interface up logic
 }
 
 void
 Ipv4SatRouting::NotifyInterfaceDown(uint32_t i)
 {
-    std::cout << "Ipv4SatRouting::NotifyInterfaceDown called" << std::endl;
+    // std::cout << "Ipv4SatRouting::NotifyInterfaceDown called" << std::endl;
     // Add notify interface down logic
 }
 
 void
 Ipv4SatRouting::NotifyAddAddress(uint32_t interface, Ipv4InterfaceAddress address)
 {
-    std::cout << "Ipv4SatRouting::NotifyAddAddress called: if " << interface << " addr ";
+    // std::cout << "Ipv4SatRouting::NotifyAddAddress called: if " << interface << " addr ";
     address.GetAddress().Print(std::cout);
     std::cout << std::endl;
 }
@@ -117,14 +151,14 @@ Ipv4SatRouting::NotifyAddAddress(uint32_t interface, Ipv4InterfaceAddress addres
 void
 Ipv4SatRouting::NotifyRemoveAddress(uint32_t interface, Ipv4InterfaceAddress address)
 {
-    std::cout << "Ipv4SatRouting::NotifyRemoveAddress called" << std::endl;
+    // std::cout << "Ipv4SatRouting::NotifyRemoveAddress called" << std::endl;
     // Add notify add address logic
 }
 
 void
 Ipv4SatRouting::SetIpv4(Ptr<Ipv4> ipv4)
 {
-    std::cout << "Ipv4SatRouting::SetIpv4 called" << std::endl;
+    // std::cout << "Ipv4SatRouting::SetIpv4 called" << std::endl;
     NS_ASSERT(!m_ipv4 && ipv4);
     // Note: SetIpv4 is called from SetRoutingProtocol, before any non-loopback
     // interfaces/addresses exist. Don't touch interface 1 here.
@@ -146,7 +180,7 @@ Ipv4SatRouting::SetIpv4(Ptr<Ipv4> ipv4)
 void
 Ipv4SatRouting::PrintRoutingTable(Ptr<OutputStreamWrapper> stream, Time::Unit unit) const
 {
-    std::cout << "Ipv4SatRouting::PrintRoutingTable called" << std::endl;
+    // std::cout << "Ipv4SatRouting::PrintRoutingTable called" << std::endl;
     // Add printing routing table
 }
 
