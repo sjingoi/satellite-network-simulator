@@ -3,8 +3,7 @@ use std::sync::OnceLock;
 use crate::{
     constellation::{Address, Constellation},
     orbits::Planet,
-    topology::{ForwardingTableCollection, ForwardingTableExt, Topology},
-    visualizer::{MAX_RANGE_METRES, MIN_RANGE_METRES},
+    topology::{ForwardingTableCollection, ForwardingTableExt, Topology}, 
 };
 
 mod orbits;
@@ -13,9 +12,14 @@ mod visualizer;
 mod constellation;
 mod topology;
 
+const C: f64 = 299_792_458.0;
+
 pub const NUM_GROUPS: u8 = 16;
 pub const NUM_SAT_PER_GROUP: u8 = 32;
-const C: f64 = 299_792_458.0;
+pub const MAX_RANGE_METRES: f64 = 1400_000.0;
+pub const MIN_RANGE_METRES: f64 = 100_000.0;
+const MAX_SAT_NEIGHBORS: usize = 4;
+const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
 
 static CONSTELLATION: OnceLock<Constellation<'static>> = OnceLock::new();
 
@@ -39,7 +43,7 @@ pub extern "C" fn init_sim(total_sim_time: f64, forwaring_table_interval: f64) {
     let topo_over_time = TOPO_OVER_TIME.get_or_init(|| {
         (0..n_forward_tables)
             .map(|i| i as f64 * forwaring_table_interval)
-            .map(|time| constellation.topology(time, MIN_RANGE_METRES, MAX_RANGE_METRES, 3))
+            .map(|time| constellation.topology(time, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS))
             .collect()
     });
 
@@ -57,7 +61,11 @@ pub extern "C" fn start_visualizer() {
     let constellation = CONSTELLATION
         .get()
         .expect("Init was not called before using lib function");
-    visualizer::visualize(constellation, &EARTH);
+    let topology = TOPO_OVER_TIME.get()
+        .unwrap()
+        .get(0)
+        .unwrap();
+    visualizer::visualize(constellation, &EARTH, &topology);
 }
 
 #[unsafe(no_mangle)]

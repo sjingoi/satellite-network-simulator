@@ -1,20 +1,16 @@
 use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GREEN, LIME_GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, scene::SceneNode3d, window::Window};
 use std::{f64::consts::{PI, TAU}, path::Path, time::{SystemTime}};
 
-use crate::{constellation::Constellation, orbits::Planet};
+use crate::{constellation::Constellation, orbits::Planet, topology::{Topology}};
 
 const SCALE: f64 = 1e7;
 const TIME_SCALE: f64 = 1.0;
-pub const MAX_RANGE_METRES: f64 = 1400_000.0;
-pub const MIN_RANGE_METRES: f64 = 100_000.0;
-const MAX_SAT_NEIGHBORS: usize = 4;
-const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
 
-pub fn visualize(constellation: &Constellation<'_>, earth: &Planet) {
-    kiss3d::pollster::block_on(visualize_async(constellation, earth));
+pub fn visualize(constellation: &Constellation<'_>, earth: &Planet, topology: &Topology) {
+    kiss3d::pollster::block_on(visualize_async(constellation, earth, topology));
 }
 
-async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
+async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet, topology: &Topology) {
 
     let ellipses = constellation.render_ellipses(SCALE);
 
@@ -46,13 +42,6 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
 
     let mut time_elapsed: f64 = 0.0;
     let mut ref_time = SystemTime::now();
-    let mut topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
-    let mut last_topology = time_elapsed;
-    println!("Satellites without neighbors: {}",
-        topology.neighbors.values().filter(|neighbors| neighbors.is_empty()).count());
-    println!("Average neighbors per satellite: {:.2}",
-        topology.neighbors.values().map(Vec::len).sum::<usize>() as f64
-            / topology.neighbors.len().max(1) as f64);
 
     while window.render_3d(&mut scene, &mut camera).await {
         // Lines only last one frame, so redraw every frame.
@@ -92,16 +81,6 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
     
         time_elapsed +=  TIME_SCALE * time_delta;
         ref_time = time_now;
-
-        if time_elapsed - last_topology >= TOPOLOGY_INTERVAL_SEC {
-            topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
-            last_topology = time_elapsed;
-            println!("Satellites without neighbors: {}",
-                topology.neighbors.values().filter(|neighbors| neighbors.is_empty()).count());
-            println!("Average neighbors per satellite: {:.2}",
-                topology.neighbors.values().map(Vec::len).sum::<usize>() as f64
-                    / topology.neighbors.len().max(1) as f64);
-        }
 
         // Spin about the world Z (polar) axis: one full turn per sidereal day.
         // Wrap in f64 before casting so the angle keeps f32 precision over long runs.
