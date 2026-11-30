@@ -34,21 +34,6 @@ void InstallStack(Ptr<Node> node)
     arp->SetTrafficControl(tc);
 }
 
-// 00:00:XX:XX:XX:XX, where XX:XX:XX:XX is the node's IPv4 address.
-Mac48Address MacFromAddress32(Address32 addr)
-{
-    const uint8_t bytes[6] = {
-        0,
-        0,
-        static_cast<uint8_t>(addr >> 24),
-        static_cast<uint8_t>(addr >> 16),
-        static_cast<uint8_t>(addr >> 8),
-        static_cast<uint8_t>(addr),
-    };
-    Mac48Address mac;
-    mac.CopyFrom(bytes);
-    return mac;
-}
 
 Address32 stoa(const char *address) {
     return Ipv4Address(address).Get();
@@ -93,7 +78,7 @@ int main() {
             Ipv4Mask("255.255.255.255")
         );
 
-        dev->SetAddress(MacFromAddress32(node_addresses[i]));
+        dev->SetAddress(SatChannel::MacFromAddress32(node_addresses[i]));
         // dev->SetQueue(queue);
         dev->Attach(sat_channel);
         

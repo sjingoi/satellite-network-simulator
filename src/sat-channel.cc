@@ -7,6 +7,8 @@
 #include "ns3/packet.h"
 #include "ns3/simulator.h"
 #include "ns3/ipv4.h"
+#include "ns3/ipv4-header.h"
+#include "ns3/ipv4-l3-protocol.h"
 
 #include "orbit-sim.h"
 
@@ -31,6 +33,22 @@ SatChannel::GetTypeId()
 SatChannel::SatChannel() = default;
 
 SatChannel::~SatChannel() = default;
+
+// 00:00:XX:XX:XX:XX, where XX:XX:XX:XX is the node's IPv4 address.
+Mac48Address SatChannel::MacFromAddress32(Address32 addr)
+{
+    const uint8_t bytes[6] = {
+        0,
+        0,
+        static_cast<uint8_t>(addr >> 24),
+        static_cast<uint8_t>(addr >> 16),
+        static_cast<uint8_t>(addr >> 8),
+        static_cast<uint8_t>(addr),
+    };
+    Mac48Address mac;
+    mac.CopyFrom(bytes);
+    return mac;
+}
 
 Address32 
 GetSatelliteAddr(Ptr<SatNetDevice> device)
@@ -69,54 +87,64 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
         return false;
     }
 
-    bool broadcast = destination.IsInvalid();
-    if (Mac48Address::IsMatchingType(destination))
+    // This channel currently handles IPv4 packets only.
+    if (protocolNumber != Ipv4L3Protocol::PROT_NUMBER)
     {
-        broadcast = Mac48Address::ConvertFrom(destination).IsBroadcast();
-    }
-
-    std::vector<Ptr<SatNetDevice>> receivers;
-    for (const auto& device : m_devices)
-    {
-        if (device == sender || !device->GetNode())
-        {
-            continue;
-        }
-
-        if (broadcast || device->GetAddress() == destination)
-        {
-            receivers.push_back(device);
-        }
-    }
-
-    if (receivers.empty())
-    {
-        std::cout << "[SatChannel] no receiver for node " << sender->GetNode()->GetId()
-                  << " destination " << destination << '\n';
+        std::cout << "[SatChannel] unsupported protocol "
+                  << protocolNumber << '\n';
         return false;
     }
 
-    std::cout << "[SatChannel] node " << sender->GetNode()->GetId()
-              << " transmits " << packet->GetSize() << " bytes, source " << source
-              << ", destination " << destination << ", protocol " << protocolNumber
-              << (broadcast ? " (broadcast)" : " (unicast)");
-    Address32 sourceAddr = GetSatelliteAddr(sender);
-    for (const auto& receiver : receivers)
+    Ipv4Header ipHeader;
+    if (packet->PeekHeader(ipHeader) == 0)
     {
-        Address32 destAddr = GetSatelliteAddr(receiver);
-        double propDelay = sim_latency_ms(sourceAddr, destAddr, Simulator::Now().GetSeconds());
-        Time delayInSec = Seconds(propDelay/1000.0);
-        std::cout << "[SatChannel] scheduling delivery to node "
-                  << receiver->GetNode()->GetId() << " Delay: " << 
-                  delayInSec << '\n';
-        Simulator::ScheduleWithContext(receiver->GetNode()->GetId(),
-                                       delayInSec,
-                                       &SatNetDevice::ReceiveFromChannel,
-                                       receiver,
-                                       packet->Copy(),
-                                       protocolNumber,
-                                       source);
+        std::cout << "[SatChannel] could not read IPv4 header\n";
+        return false;
     }
+
+    const Address32 sourceIp = GetSatelliteAddr(sender);
+    const Address32 destinationIp = ipHeader.GetDestination().Get();
+    const double now = Simulator::Now().GetSeconds();
+
+    const Address32 nextHopIp = next_hop(sourceIp, destinationIp, now);
+    const Mac48Address nextHopMac = MacFromAddress32(nextHopIp);
+
+    Ptr<SatNetDevice> receiver = nullptr;
+    for (const auto& device : m_devices)
+    {
+        if (device != sender &&
+            device->GetNode() &&
+            device->GetAddress() == nextHopMac)
+        {
+            receiver = device;
+            break;
+        }
+    }
+
+    if (!receiver)
+    {
+        std::cout << "[SatChannel] no receiver for next hop "
+                  << Ipv4Address(nextHopIp) << '\n';
+        return false;
+    }
+
+    // The delay is for this link, from the sender to its next hop.
+    const double delayMs = sim_latency_ms(sourceIp, nextHopIp, now);
+    const Time delay = MilliSeconds(delayMs);
+
+    std::cout << "[SatChannel] scheduling delivery to node "
+              << receiver->GetNode()->GetId()
+              << ", next hop " << Ipv4Address(nextHopIp)
+              << ", delay " << delay << '\n';
+
+    Simulator::ScheduleWithContext(
+        receiver->GetNode()->GetId(),
+        delay,
+        &SatNetDevice::ReceiveFromChannel,
+        receiver,
+        packet->Copy(),
+        protocolNumber,
+        source);
 
     return true;
 }

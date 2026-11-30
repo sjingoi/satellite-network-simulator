@@ -5,6 +5,9 @@
 #include "ns3/nstime.h"
 #include "ns3/address.h"
 
+#include "ns3/mac48-address.h"
+#include "orbit-sim.h"
+
 #include <vector>
 
 namespace ns3
@@ -40,6 +43,7 @@ class SatChannel : public Channel
 
     std::size_t GetNDevices() const override;
     Ptr<NetDevice> GetDevice(std::size_t i) const override;
+    static Mac48Address MacFromAddress32(Address32 addr);
 
   private:
     std::vector<Ptr<SatNetDevice>> m_devices;

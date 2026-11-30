@@ -216,7 +216,7 @@ SatNetDevice::SetNode(Ptr<Node> node)
 bool
 SatNetDevice::NeedsArp() const
 {
-    return true;
+    return false;
 }
 
 void
