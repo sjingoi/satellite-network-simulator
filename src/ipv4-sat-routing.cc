@@ -38,7 +38,6 @@ Ipv4SatRouting::RouteOutput(Ptr<Packet> p,
                                Ptr<NetDevice> oif,
                                Socket::SocketErrno& sockerr)
 {
-    // std::cout << "Ipv4SatRouting::RouteOutput called" << std::endl;
     NS_ASSERT(m_ipv4->GetNInterfaces() == 2); 
     NS_ASSERT(m_ipv4->GetNAddresses(1) == 1);
 
@@ -68,7 +67,6 @@ Ipv4SatRouting::RouteInput(Ptr<const Packet> p,
                               const LocalDeliverCallback& lcb,
                               const ErrorCallback& ecb)
 {
-    // std::cout << "Ipv4SatRouting::RouteInput called" << std::endl;
     NS_ASSERT(m_ipv4->GetNInterfaces() == 2); 
     NS_ASSERT(m_ipv4->GetNAddresses(1) == 1);
 
@@ -128,7 +126,6 @@ Ipv4SatRouting::NotifyRemoveAddress(uint32_t interface, Ipv4InterfaceAddress add
 void
 Ipv4SatRouting::SetIpv4(Ptr<Ipv4> ipv4)
 {
-    // std::cout << "Ipv4SatRouting::SetIpv4 called" << std::endl;
     NS_ASSERT(!m_ipv4 && ipv4);
     // Note: SetIpv4 is called from SetRoutingProtocol, before any non-loopback
     // interfaces/addresses exist. Don't touch interface 1 here.
@@ -150,7 +147,6 @@ Ipv4SatRouting::SetIpv4(Ptr<Ipv4> ipv4)
 void
 Ipv4SatRouting::PrintRoutingTable(Ptr<OutputStreamWrapper> stream, Time::Unit unit) const
 {
-    // std::cout << "Ipv4SatRouting::PrintRoutingTable called" << std::endl;
     NS_ASSERT(m_ipv4->GetNInterfaces() == 2);
     NS_ASSERT(m_ipv4->GetNAddresses(1) == 1);
 
