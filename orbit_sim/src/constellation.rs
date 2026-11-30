@@ -3,18 +3,15 @@ use std::{
     f64::consts::{PI, TAU},
 };
 
-use glam::{DAffine3, DVec3};
-use kiss3d::{color::GRAY, renderer::Polyline3d};
+use glam::DVec3;
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
     topology::{Link, Topology},
-    utils::VecDVec3Ext,
 };
 
 const ORBIT_ALT_METRES: f64 = 400_000.0;
 const ORBIT_INCL_RAD: f64 = 53.25 * PI / 180.0;
-const ORBIT_SAMPLES: u32 = 100;
 
 pub type Address = u32;
 
@@ -99,26 +96,6 @@ impl<'a> Constellation<'a> {
     pub fn positions(&self, time_sec: f64) -> impl Iterator<Item = (Address, DVec3)> + '_ {
         self.satellites()
             .map(move |(orbit, satellite)| (satellite.address, satellite.position(orbit, time_sec)))
-    }
-
-    pub fn render_ellipses(&self, scale: f64) -> Vec<Polyline3d> {
-        self.groups
-            .iter()
-            .map(|group| {
-                let mut verts = group
-                    .orbit
-                    .params
-                    .generate_points(ORBIT_SAMPLES)
-                    .transform(DAffine3::from_scale(DVec3::splat(1.0 / scale)))
-                    .to_f32();
-                verts.push(verts[0]);
-
-                Polyline3d::new(verts)
-                    .with_color(GRAY)
-                    .with_width(0.25)
-                    .with_perspective(false)
-            })
-            .collect()
     }
 
     pub fn topology(&self, time: f64, min_range: f64, max_range: f64, max_nbr: usize) -> Topology {
