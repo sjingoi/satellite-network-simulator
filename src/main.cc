@@ -13,13 +13,23 @@
 #include <thread>
 
 #define MAX_NODES 2000
-#define MAX_SIM_TIME_SECONDS 50
+#define MAX_SIM_TIME_SECONDS 500
 // Initial simulated seconds per wall-clock second: 1.0 = real time, 10.0 = 10x faster,
 // 0.5 = half speed. Can be changed at runtime with set_time_scale().
-#define TIME_SCALE 1.0
+#define TIME_SCALE 10.0
 // How often (in simulated time) the pacer syncs with the wall clock. Events between
 // two pacer ticks run back to back, so this is the timing granularity.
 #define PACER_STEP_MS 5
+#define FT_INTERVAL_S 60
+
+// Constellation shape
+#define NUM_GROUPS 16
+#define NUM_SAT_PER_GROUP 32
+#define CONSTELLATION_TYPE 0
+// Inter-satellite link rules
+#define MAX_RANGE_METRES 1400000.0
+#define MIN_RANGE_METRES 100000.0
+#define MAX_SAT_NEIGHBORS 4
 
 using namespace ns3;
 
@@ -102,7 +112,17 @@ Address32 stoa(const char *address) {
 }
 
 int main() {
-    init_sim(MAX_SIM_TIME_SECONDS, 10);
+    ConstellationParams constellation_params = {
+        .num_groups = NUM_GROUPS,
+        .num_sat_per_group = NUM_SAT_PER_GROUP,
+        .constellation_type = CONSTELLATION_TYPE,
+    };
+    TopoParams topo_params = {
+        .max_range = MAX_RANGE_METRES,
+        .min_range = MIN_RANGE_METRES,
+        .max_neighbours = MAX_SAT_NEIGHBORS,
+    };
+    init_sim(MAX_SIM_TIME_SECONDS, FT_INTERVAL_S, constellation_params, topo_params);
     Address32 node_addresses[MAX_NODES];
     std::unordered_map<Address32, Ptr<Node>> node_by_addr;
     
@@ -182,7 +202,7 @@ int main() {
     set_time_scale(TIME_SCALE);
     ReanchorPacer(TIME_SCALE);
     start_visualizer();
-    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS));
+    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * TIME_SCALE));
     Simulator::Run();
     stop_visualizer();
     Simulator::Destroy();

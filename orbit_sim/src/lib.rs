@@ -1,9 +1,9 @@
 use std::{process::exit, sync::{Mutex, OnceLock}, thread::{self, JoinHandle}};
 
 use crate::{
-    constellation::{Address, Constellation},
+    constellation::{Address, Constellation, ConstellationParams},
     orbits::Planet,
-    topology::{ForwardingTableCollection, ForwardingTableExt, Topology}, 
+    topology::{ForwardingTableCollection, ForwardingTableExt, TopoParams, Topology},
 };
 
 mod orbits;
@@ -13,12 +13,6 @@ mod constellation;
 mod topology;
 
 const C: f64 = 299_792_458.0;
-
-pub const NUM_GROUPS: u8 = 16;
-pub const NUM_SAT_PER_GROUP: u8 = 32;
-pub const MAX_RANGE_METRES: f64 = 1400_000.0;
-pub const MIN_RANGE_METRES: f64 = 100_000.0;
-const MAX_SAT_NEIGHBORS: usize = 4;
 
 static CONSTELLATION: OnceLock<Constellation<'static>> = OnceLock::new();
 
@@ -34,17 +28,22 @@ static EARTH: Planet = Planet {
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn init_sim(total_sim_time: f64, forwaring_table_interval: f64) {
+pub extern "C" fn init_sim(
+    total_sim_time: f64,
+    forwaring_table_interval: f64,
+    constellation_params: ConstellationParams,
+    topo_params: TopoParams,
+) {
     let interval = *FORWARDING_TABLE_INTERVAL.get_or_init(|| forwaring_table_interval);
     let n_forward_tables = (total_sim_time / interval) as u32 + 1;
-    let constellation = CONSTELLATION.get_or_init(|| Constellation::new(&EARTH, NUM_GROUPS, NUM_SAT_PER_GROUP));
+    let constellation = CONSTELLATION.get_or_init(|| Constellation::new(&EARTH, &constellation_params));
 
     // Construct topology
     let topo_over_time = TOPO_OVER_TIME.get_or_init(|| {
         (0..n_forward_tables)
             .map(|i: u32| i as f64 * interval)
             .map(|time| {
-                let topo = constellation.topology(time + interval / 2.0, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
+                let topo = constellation.topology(time + interval / 2.0, &topo_params);
                 if !topo.all_nodes_reachable() {
                     println!("Topology has disconnected nodes.");
                     exit(-1);

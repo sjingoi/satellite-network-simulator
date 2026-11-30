@@ -7,13 +7,21 @@ use glam::DVec3;
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
-    topology::{Link, Topology},
+    topology::{Link, TopoParams, Topology},
 };
 
 const ORBIT_ALT_METRES: f64 = 400_000.0;
 const ORBIT_INCL_RAD: f64 = 53.25 * PI / 180.0;
 
 pub type Address = u32;
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct ConstellationParams {
+    pub num_groups: u8,
+    pub num_sat_per_group: u8,
+    pub constellation_type: u8,
+}
 
 #[derive(Debug)]
 pub struct Sattelite {
@@ -45,7 +53,9 @@ pub struct Constellation<'a> {
 }
 
 impl<'a> Constellation<'a> {
-    pub fn new(planet: &'a Planet, groups: u8, sats_per_group: u8) -> Self {
+    pub fn new(planet: &'a Planet, params: &ConstellationParams) -> Self {
+        let groups = params.num_groups;
+        let sats_per_group = params.num_sat_per_group;
         let groups = (0..groups)
             .map(|group| {
                 let orbit = Orbit::new(
@@ -98,15 +108,16 @@ impl<'a> Constellation<'a> {
             .map(move |(orbit, satellite)| (satellite.address, satellite.position(orbit, time_sec)))
     }
 
-    pub fn topology(&self, time: f64, min_range: f64, max_range: f64, max_nbr: usize) -> Topology {
+    pub fn topology(&self, time: f64, params: &TopoParams) -> Topology {
+        let max_nbr = params.max_neighbours;
         let satellites: Vec<(Address, DVec3)> = self.positions(time).collect();
         let mut neighbors: HashMap<Address, Vec<Link>> = satellites
             .iter()
             .map(|(address, _)| (*address, Vec::new()))
             .collect();
 
-        let min_range_sqr = min_range.powi(2);
-        let max_range_sqr = max_range.powi(2);
+        let min_range_sqr = params.min_range.powi(2);
+        let max_range_sqr = params.max_range.powi(2);
 
         for (i, &(id_a, position_a)) in satellites.iter().enumerate() {
             for &(id_b, position_b) in &satellites[i + 1..] {

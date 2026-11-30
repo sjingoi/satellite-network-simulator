@@ -62,6 +62,17 @@ pub struct Link {
     pub cost: f64, // e.g. distance in km, or propagation delay
 }
 
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TopoParams {
+    /// Maximum link distance (metres).
+    pub max_range: f64,
+    /// Minimum link distance (metres).
+    pub min_range: f64,
+    /// Maximum number of links per satellite.
+    pub max_neighbours: usize,
+}
+
 pub struct Topology {
     pub neighbors: HashMap<Address, Vec<Link>>,
 }

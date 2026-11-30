@@ -10,8 +10,23 @@ extern "C" {
 
 typedef uint32_t Address32;
 
+// Mirrors `ConstellationParams` in orbit_sim/src/constellation.rs.
+typedef struct ConstellationParams {
+    uint8_t num_groups;
+    uint8_t num_sat_per_group;
+    uint8_t constellation_type;
+} ConstellationParams;
+
+// Mirrors `TopoParams` in orbit_sim/src/topology.rs.
+typedef struct TopoParams {
+    double max_range;      // metres
+    double min_range;      // metres
+    size_t max_neighbours; // max links per satellite
+} TopoParams;
+
 // Initialize rust simulation
-void init_sim(double total_sim_time, double forwaring_table_interval);
+void init_sim(double total_sim_time, double forwaring_table_interval,
+              ConstellationParams constellation_params, TopoParams topo_params);
 
 // Opens the visualizer window on its own thread and returns immediately.
 // Its time is driven by sync_visualizer_time().
