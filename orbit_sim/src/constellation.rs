@@ -8,7 +8,7 @@ use kiss3d::{color::GRAY, renderer::Polyline3d};
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
-    topology::Topology,
+    topology::{Link, Topology},
     utils::VecDVec3Ext,
 };
 
@@ -105,7 +105,7 @@ impl<'a> Constellation<'a> {
                 })
             })
             .collect();
-        let mut neighbors: HashMap<Address, Vec<Address>> = satellites
+        let mut neighbors: HashMap<Address, Vec<Link>> = satellites
             .iter()
             .map(|(address, _)| (*address, Vec::new()))
             .collect();
@@ -121,8 +121,9 @@ impl<'a> Constellation<'a> {
                     && neighbors[&id_a].len() < max_nbr
                     && neighbors[&id_b].len() < max_nbr
                 {
-                    neighbors.get_mut(&id_a).unwrap().push(id_b);
-                    neighbors.get_mut(&id_b).unwrap().push(id_a);
+                    let cost = dist_sqr.sqrt();
+                    neighbors.get_mut(&id_a).unwrap().push(Link { to: id_b, cost });
+                    neighbors.get_mut(&id_b).unwrap().push(Link { to: id_a, cost });
                 }
             }
         }

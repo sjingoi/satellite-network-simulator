@@ -1,10 +1,42 @@
-use crate::constellation::Address;
+use crate::{constellation::{Address, Constellation}, orbits::Planet, topology::{ForwardingTableCollection, Topology}, visualizer::{NUM_GROUPS, NUM_SAT_PER_GROUP}};
 
 mod orbits;
 mod utils;
 mod visualizer;
 mod constellation;
 mod topology;
+
+use std::sync::OnceLock;
+
+static TOPO_OVER_TIME: OnceLock<Vec<Topology>> = OnceLock::new();
+static FORWARD_TABLES_OVER_TIME: OnceLock<Vec<ForwardingTableCollection>> = OnceLock::new();
+
+pub extern "C" fn init(total_sim_time: f64, forwaring_table_interval: f64) {
+    let n_forward_tables = (total_sim_time / forwaring_table_interval) as u32 + 1;
+    let earth = Planet {
+        mass: 5.9722e24,
+        radius: 6.371e6,
+        sr_day: 8.6164091e4,
+    };
+
+    let constellation = Constellation::new(&earth, 32, 64);
+
+    // Construct topology
+    let topo_over_time = TOPO_OVER_TIME.get_or_init(|| {
+        (0..n_forward_tables)
+            .map(|i| i as f64 * forwaring_table_interval)
+            .map(|time| constellation.topology(time, 100_000.0, 400_000.0, 3))
+            .collect()
+    });
+
+    // Construct forwarding tables from topology
+    FORWARD_TABLES_OVER_TIME.get_or_init(|| {
+        topo_over_time
+            .iter()
+            .map(|topo| topo.shortest_path_forwarding())
+            .collect()
+    });
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn start_visualizer() {
