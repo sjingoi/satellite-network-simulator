@@ -130,7 +130,7 @@ SatNetDevice::AddLinkChangeCallback(Callback<void> callback)
 bool
 SatNetDevice::IsBroadcast() const
 {
-    return true;
+    return false;
 }
 
 Address
