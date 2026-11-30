@@ -28,10 +28,6 @@ void InstallStack(Ptr<Node> node)
 
     Ptr<Ipv4SatRouting> rt = CreateObject<Ipv4SatRouting>();
     ipv4->SetRoutingProtocol(rt);
-
-    Ptr<ArpL3Protocol> arp = node->GetObject<ArpL3Protocol>();
-    Ptr<TrafficControlLayer> tc = node->GetObject<TrafficControlLayer>();
-    arp->SetTrafficControl(tc);
 }
 
 

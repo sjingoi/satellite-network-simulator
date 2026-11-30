@@ -56,7 +56,7 @@ GetSatelliteAddr(Ptr<SatNetDevice> device)
     // Retrieves the ns-3 node, gets the Ipv4 object, and the assigned interface
     Ptr<Ipv4> ipv4 = device->GetNode()->GetObject<Ipv4>();
     int32_t interface = ipv4->GetInterfaceForDevice(device);
-    if (!interface) {
+    if (interface < 0) {
         std::cout << "ERROR: " << ipv4 << "assigned interface not found";
     }
     return ipv4->GetAddress(interface, 0).GetLocal().Get();
@@ -87,7 +87,6 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
         return false;
     }
 
-    // This channel currently handles IPv4 packets only.
     if (protocolNumber != Ipv4L3Protocol::PROT_NUMBER)
     {
         std::cout << "[SatChannel] unsupported protocol "
@@ -128,7 +127,7 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
         return false;
     }
 
-    // The delay is for this link, from the sender to its next hop.
+    // The prog delay will be determined the latency, which is derived from sat distance
     const double delayMs = sim_latency_ms(sourceIp, nextHopIp, now);
     const Time delay = MilliSeconds(delayMs);
 
