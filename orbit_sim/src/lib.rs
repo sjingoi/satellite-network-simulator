@@ -12,7 +12,7 @@ mod topology;
 
 pub const NUM_GROUPS: u8 = 32;
 pub const NUM_SAT_PER_GROUP: u8 = 64;
-const SPEED_OF_LIGHT: f64 = 299_792_458.0;
+const C: f64 = 299_792_458.0;
 
 static EARTH: Planet = Planet {
     mass: 5.9722e24,
@@ -56,7 +56,7 @@ pub extern "C" fn sim_latency_ms(source: Address, target: Address, time_s: f64) 
     let target_position = target_satellite.position(target_orbit, time_s);
 
     let distance_m = source_position.distance(target_position);
-    distance_m / SPEED_OF_LIGHT * 1000.0
+    distance_m / C * 1000.0
 }
 
 /// Packet loss of the direct link from `source` to `target` at `time_s` (seconds),
