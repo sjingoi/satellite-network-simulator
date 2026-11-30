@@ -1,4 +1,7 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    cmp::{Ordering, Reverse},
+    collections::{BinaryHeap, HashMap, HashSet},
+};
 
 use glam::DVec3;
 
@@ -6,38 +9,51 @@ use crate::constellation::{Address, Constellation};
 
 pub type ForwardingTable = HashMap<Address, Address>;
 
-type ForwardSearchCollection = HashMap<Address, Link>;
-
 pub type ForwardingTableCollection = HashMap<Address, ForwardingTable>;
 
-/// Extra methods for `ForwardSearchCollection`. A trait is needed because
-/// inherent `impl` blocks can't be written for a type alias of `HashMap`.
-trait ForwardSearchCollectionExt {
-    /// Returns the entry with the smallest link weight, or `None` if empty.
-    fn min_weight_entry(&self) -> Option<(Address, &Link)>;
-
-    /// Removes and returns the entry with the smallest link weight.
-    fn pop_min_weight(&mut self) -> Option<(Address, Link)>;
-
-    /// Returns the path cost from the search's source node to `dest`,
-    /// or `None` if `dest` has no entry.
-    fn cost(&self, dest: Address) -> Option<f64>;
+/// Extra methods for `ForwardingTable`. Needed because `ForwardingTable` is a
+/// type alias for `HashMap`, which can't have inherent methods added to it.
+pub trait ForwardingTableExt {
+    /// Prints the table to stdout as `destination -> next hop`, sorted by destination.
+    fn print(&self);
 }
 
-impl ForwardSearchCollectionExt for ForwardSearchCollection {
-    fn min_weight_entry(&self) -> Option<(Address, &Link)> {
-        self.iter()
-            .min_by(|(_, a), (_, b)| a.cost.total_cmp(&b.cost))
-            .map(|(&dest, link)| (dest, link))
-    }
+impl ForwardingTableExt for ForwardingTable {
+    fn print(&self) {
+        let fmt_addr = |a: Address| std::net::Ipv4Addr::from(a).to_string();
 
-    fn pop_min_weight(&mut self) -> Option<(Address, Link)> {
-        let dest = self.min_weight_entry()?.0;
-        self.remove_entry(&dest)
-    }
+        let mut entries: Vec<(&Address, &Address)> = self.iter().collect();
+        entries.sort_unstable_by_key(|(dest, _)| **dest);
 
-    fn cost(&self, dest: Address) -> Option<f64> {
-        self.get(&dest).map(|link| link.cost)
+        println!("{:<18} {:<18}", "Destination", "Next hop");
+        for (dest, hop) in entries {
+            println!("{:<18} {:<18}", fmt_addr(*dest), fmt_addr(*hop));
+        }
+    }
+}
+
+/// Path cost wrapped so it can live in a `BinaryHeap`. `f64` is only
+/// `PartialOrd` (because of NaN), so ordering is defined via `total_cmp`.
+#[derive(Clone, Copy)]
+struct Cost(f64);
+
+impl PartialEq for Cost {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Cost {}
+
+impl PartialOrd for Cost {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Cost {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.total_cmp(&other.0)
     }
 }
 
@@ -77,53 +93,49 @@ impl Topology {
         self.neighbors.keys().cloned().collect::<HashSet<Address>>()
     }
 
+    /// Dijkstra from `source` using a binary heap.
+    /// Returns, for every reachable destination, the first hop out of `source`.
+    /// `source` maps to itself.
+    fn forward_search(&self, source: Address) -> ForwardingTable {
+        // Cheapest cost seen so far for each node (confirmed or not).
+        let mut best: HashMap<Address, f64> = HashMap::from([(source, 0.0)]);
+        let mut table = ForwardingTable::new();
+        // Min-heap of (cost, node, first hop). `BinaryHeap` has no decrease-key,
+        // so cheaper paths are pushed as new entries and stale ones are skipped.
+        let mut heap = BinaryHeap::from([Reverse((Cost(0.0), source, source))]);
 
-    fn forward_search(
-        &self,
-        source: Address,
-        mut confirmed: ForwardSearchCollection,
-        mut tentative: ForwardSearchCollection,
-        next: Address,
-    ) -> ForwardingTable {
-        let cost_to_next = confirmed.cost(next).unwrap();
-        let next_hop_to_next = confirmed[&next].to;
-
-        for link in &self.neighbors[&next] {
-            let neighbor = link.to;
-            if confirmed.contains_key(&neighbor) {
-                continue;
+        while let Some(Reverse((Cost(cost), node, first_hop))) = heap.pop() {
+            if table.contains_key(&node) {
+                continue; // stale entry: already confirmed via a cheaper path
             }
-            let cost = cost_to_next + link.cost;
-            // Neighbors of the source are reached directly; everything else
-            // goes out the same first hop as the path to `next`.
-            let next_hop = if next == source { neighbor } else { next_hop_to_next };
+            table.insert(node, first_hop);
 
-            if tentative.cost(neighbor).map_or(true, |existing| cost < existing) {
-                tentative.insert(neighbor, Link { to: next_hop, cost });
+            for link in &self.neighbors[&node] {
+                let neighbor = link.to;
+                if table.contains_key(&neighbor) {
+                    continue;
+                }
+                let new_cost = cost + link.cost;
+                // Neighbors of the source are reached directly; everything else
+                // goes out the same first hop as the path to `node`.
+                let hop = if node == source { neighbor } else { first_hop };
+
+                if best.get(&neighbor).map_or(true, |&existing| new_cost < existing) {
+                    best.insert(neighbor, new_cost);
+                    heap.push(Reverse((Cost(new_cost), neighbor, hop)));
+                }
             }
         }
+        table.print();
 
-        // Confirm the cheapest tentative node and continue from it,
-        // or stop when there is nothing left to explore.
-        match tentative.pop_min_weight() {
-            Some((dest, link)) => {
-                confirmed.insert(dest, link);
-                self.forward_search(source, confirmed, tentative, dest)
-            }
-            None => confirmed
-                .into_iter()
-                .map(|(dest, link)| (dest, link.to))
-                .collect(),
-        }
+        table
     }
 
     pub fn shortest_path_forwarding(&self) -> ForwardingTableCollection {
         self.nodes()
             .into_iter()
-            .map(|node| {
-                let confirmed = HashMap::from([(node, Link { to: node, cost: 0.0 })]);
-                (node, self.forward_search(node, confirmed, HashMap::new(), node))
-            })
+            .map(|node| (node, self.forward_search(node)))
             .collect()
     }
 }
+
