@@ -132,7 +132,7 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
 
     // The prog delay will be determined the latency, which is derived from sat distance
     const double propDelayMs = sim_latency_ms(sourceIp, nextHopIp, now);
-    const Time delay = MilliSeconds(propDelayMs);
+    const Time delay = MicroSeconds(propDelayMs * 1000);
     DataRate dr(DATA_RATE);
     const Time txTime = dr.CalculateBytesTxTime(packet->GetSize());
     const Time totalDelay = delay + txTime;
