@@ -85,7 +85,15 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
             }
         }
 
-        
+        for station in &constellation.stations {
+            let pos = station.position(&earth, time_elapsed) / SCALE;
+            window.draw_point(
+                Vec3::new(pos.x as f32, pos.y as f32, pos.z as f32),
+                RED,
+                10.0,
+            );
+        }
+
         let time_now = SystemTime::now();
         let time_delta = time_now
         .duration_since(ref_time)
