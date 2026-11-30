@@ -15,6 +15,8 @@ typedef struct ConstellationParams {
     uint8_t num_groups;
     uint8_t num_sat_per_group;
     uint8_t constellation_type;
+    double perigee_alt; // metres above the planet's surface
+    double apogee_alt;  // metres above the planet's surface
 } ConstellationParams;
 
 // Mirrors `TopoParams` in orbit_sim/src/topology.rs.

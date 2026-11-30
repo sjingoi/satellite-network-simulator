@@ -26,6 +26,8 @@
 #define NUM_GROUPS 16
 #define NUM_SAT_PER_GROUP 32
 #define CONSTELLATION_TYPE 0
+#define PERIGEE_ALT_METRES 400000.0
+#define APOGEE_ALT_METRES 400000.0
 // Inter-satellite link rules
 #define MAX_RANGE_METRES 1400000.0
 #define MIN_RANGE_METRES 100000.0
@@ -116,6 +118,8 @@ int main() {
         .num_groups = NUM_GROUPS,
         .num_sat_per_group = NUM_SAT_PER_GROUP,
         .constellation_type = CONSTELLATION_TYPE,
+        .perigee_alt = PERIGEE_ALT_METRES,
+        .apogee_alt = APOGEE_ALT_METRES,
     };
     TopoParams topo_params = {
         .max_range = MAX_RANGE_METRES,

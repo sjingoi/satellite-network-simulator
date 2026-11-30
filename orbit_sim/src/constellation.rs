@@ -10,7 +10,6 @@ use crate::{
     topology::{Link, TopoParams, Topology},
 };
 
-const ORBIT_ALT_METRES: f64 = 400_000.0;
 const ORBIT_INCL_RAD: f64 = 53.25 * PI / 180.0;
 
 pub type Address = u32;
@@ -21,6 +20,8 @@ pub struct ConstellationParams {
     pub num_groups: u8,
     pub num_sat_per_group: u8,
     pub constellation_type: u8,
+    pub perigee_alt: f64,
+    pub apogee_alt: f64,
 }
 
 #[derive(Debug)]
@@ -60,8 +61,8 @@ impl<'a> Constellation<'a> {
             .map(|group| {
                 let orbit = Orbit::new(
                     planet,
-                    ORBIT_ALT_METRES,
-                    ORBIT_ALT_METRES,
+                    params.perigee_alt,
+                    params.apogee_alt,
                     ORBIT_INCL_RAD,
                     TAU * group as f64 / groups as f64,
                     0.0,

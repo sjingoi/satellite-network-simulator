@@ -111,10 +111,12 @@ fn forwarding_table_file_name(
     t: &TopoParams,
 ) -> String {
     format!(
-        "ft_type{}_{}x{}_range{}-{}m_nb{}_sim{}s_int{}s.csv",
+        "ft_type{}_{}x{}_pe{}m_ap{}m_range{}-{}m_nb{}_sim{}s_int{}s.csv",
         c.constellation_type,
         c.num_groups,
         c.num_sat_per_group,
+        c.perigee_alt,
+        c.apogee_alt,
         t.min_range,
         t.max_range,
         t.max_neighbours,
