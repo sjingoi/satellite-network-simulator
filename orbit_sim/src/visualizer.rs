@@ -9,22 +9,13 @@ pub const MAX_RANGE_METRES: f64 = 1400_000.0;
 pub const MIN_RANGE_METRES: f64 = 100_000.0;
 const MAX_SAT_NEIGHBORS: usize = 4;
 const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
-pub const NUM_GROUPS: u8 = 16;
-pub const NUM_SAT_PER_GROUP: u8 = 32;
 
-pub fn visualize() {
-    kiss3d::pollster::block_on(visualize_async());
+pub fn visualize(constellation: &Constellation<'_>, earth: &Planet) {
+    kiss3d::pollster::block_on(visualize_async(constellation, earth));
 }
 
-async fn visualize_async() {
+async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
 
-    let earth = Planet {
-        mass: 5.9722e24,
-        radius: 6.371e6,
-        sr_day: 8.6164091e4,
-    };
-
-    let constellation = Constellation::new(&earth, NUM_GROUPS, NUM_SAT_PER_GROUP);
     let ellipses = constellation.render_ellipses(SCALE);
 
     // Plot

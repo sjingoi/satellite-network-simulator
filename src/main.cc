@@ -54,8 +54,8 @@ Address32 stoa(const char *address) {
 }
 
 int main() {
-    start_visualizer();
     init_sim(MAX_SIM_TIME_SECONDS, 10);
+    start_visualizer();
     Address32 node_addresses[MAX_NODES];
     std::unordered_map<Address32, Ptr<Node>> node_by_addr;
     

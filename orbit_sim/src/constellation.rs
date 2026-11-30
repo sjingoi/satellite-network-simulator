@@ -75,6 +75,19 @@ impl<'a> Constellation<'a> {
         Self { groups }
     }
 
+    pub fn get_satellite_and_orbit_by_address(
+        &self,
+        address: Address,
+    ) -> Option<(&Sattelite, &Orbit<'a>)> {
+        self.groups.iter().find_map(|group| {
+            group
+                .satellites
+                .iter()
+                .find(|satellite| satellite.address == address)
+                .map(|satellite| (satellite, &group.orbit))
+        })
+    }
+
     /// Iterates over every satellite in the constellation, paired with the orbit it follows.
     pub fn satellites(&self) -> impl Iterator<Item = (&Orbit<'a>, &Sattelite)> + '_ {
         self.groups.iter().flat_map(|group| {

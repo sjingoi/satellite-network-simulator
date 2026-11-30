@@ -1,4 +1,11 @@
-use crate::{constellation::{Address, Constellation}, orbits::Planet, topology::{ForwardingTableCollection, ForwardingTableExt, Topology}, visualizer::{MAX_RANGE_METRES, MIN_RANGE_METRES, NUM_GROUPS, NUM_SAT_PER_GROUP}};
+use std::sync::OnceLock;
+
+use crate::{
+    constellation::{Address, Constellation},
+    orbits::Planet,
+    topology::{ForwardingTableCollection, ForwardingTableExt, Topology},
+    visualizer::{MAX_RANGE_METRES, MIN_RANGE_METRES},
+};
 
 mod orbits;
 mod utils;
@@ -6,13 +13,15 @@ mod visualizer;
 mod constellation;
 mod topology;
 
-use std::sync::OnceLock;
+pub const NUM_GROUPS: u8 = 16;
+pub const NUM_SAT_PER_GROUP: u8 = 32;
+const C: f64 = 299_792_458.0;
+
+static CONSTELLATION: OnceLock<Constellation<'static>> = OnceLock::new();
 
 static TOPO_OVER_TIME: OnceLock<Vec<Topology>> = OnceLock::new();
 static FORWARD_TABLES_OVER_TIME: OnceLock<Vec<ForwardingTableCollection>> = OnceLock::new();
-/// Time (s) between consecutive forwarding tables. Set once by `init`.
 static FORWARDING_TABLE_INTERVAL: OnceLock<f64> = OnceLock::new();
-static CONSTELLATION: OnceLock<Constellation<'static>> = OnceLock::new();
 
 static EARTH: Planet = Planet {
     mass: 5.9722e24,
@@ -45,7 +54,10 @@ pub extern "C" fn init_sim(total_sim_time: f64, forwaring_table_interval: f64) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn start_visualizer() {
-    visualizer::visualize();
+    let constellation = CONSTELLATION
+        .get()
+        .expect("Init was not called before using lib function");
+    visualizer::visualize(constellation, &EARTH);
 }
 
 #[unsafe(no_mangle)]
@@ -58,8 +70,22 @@ pub extern "C" fn set_visualizer_time(_time_s: f64) {
 /// One-way latency (ms) of the direct link from `source` to `target` at `time_s` (seconds).
 /// The two nodes must be neighbours.
 #[unsafe(no_mangle)]
-pub extern "C" fn sim_latency_ms(_source: Address, _target: Address, _time_s: f64) -> f64 {
-    0.0 // 0ms
+pub extern "C" fn sim_latency_ms(source: Address, target: Address, time_s: f64) -> f64 {
+    let constellation = CONSTELLATION
+        .get()
+        .expect("Init was not called before using lib function");
+    let (source_satellite, source_orbit) = constellation
+        .get_satellite_and_orbit_by_address(source)
+        .expect("source address not found in constellation");
+    let (target_satellite, target_orbit) = constellation
+        .get_satellite_and_orbit_by_address(target)
+        .expect("target address not found in constellation");
+
+    let source_position = source_satellite.position(source_orbit, time_s);
+    let target_position = target_satellite.position(target_orbit, time_s);
+
+    let distance_m = source_position.distance(target_position);
+    distance_m / C * 1000.0
 }
 
 /// Packet loss of the direct link from `source` to `target` at `time_s` (seconds),
