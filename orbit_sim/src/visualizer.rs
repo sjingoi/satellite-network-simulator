@@ -7,6 +7,7 @@ const SCALE: f64 = 1e7;
 const TIME_SCALE: f64 = 1.0;
 const MAX_RANGE_METRES: f64 = 700_000.0;
 const MIN_RANGE_METRES: f64 = 400_000.0;
+const MAX_SAT_NEIGHBORS: usize = 4;
 const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
 
 pub fn visualize(constellation: &Constellation<'_>, earth: &Planet) {
@@ -45,7 +46,7 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
 
     let mut time_elapsed: f64 = 0.0;
     let mut ref_time = SystemTime::now();
-    let mut topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES);
+    let mut topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
     let mut last_topology = time_elapsed;
     println!("Satellites without neighbors: {}",
         topology.neighbors.values().filter(|neighbors| neighbors.is_empty()).count());
@@ -95,7 +96,7 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
         ref_time = time_now;
 
         if time_elapsed - last_topology >= TOPOLOGY_INTERVAL_SEC {
-            topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES);
+            topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
             last_topology = time_elapsed;
             println!("Satellites without neighbors: {}",
                 topology.neighbors.values().filter(|neighbors| neighbors.is_empty()).count());
