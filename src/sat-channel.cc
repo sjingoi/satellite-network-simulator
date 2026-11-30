@@ -9,6 +9,7 @@
 #include "ns3/ipv4.h"
 #include "ns3/ipv4-header.h"
 #include "ns3/ipv4-l3-protocol.h"
+#include "ns3/data-rate.h"
 
 #include "orbit-sim.h"
 
@@ -19,6 +20,8 @@ namespace ns3
 {
 
 NS_OBJECT_ENSURE_REGISTERED(SatChannel);
+
+#define DATA_RATE "10Mbps"
 
 TypeId
 SatChannel::GetTypeId()
@@ -128,17 +131,19 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
     }
 
     // The prog delay will be determined the latency, which is derived from sat distance
-    const double delayMs = sim_latency_ms(sourceIp, nextHopIp, now);
-    const Time delay = MilliSeconds(delayMs);
-
+    const double propDelayMs = sim_latency_ms(sourceIp, nextHopIp, now);
+    const Time delay = MilliSeconds(propDelayMs);
+    DataRate dr(DATA_RATE);
+    const Time txTime = dr.CalculateBytesTxTime(packet->GetSize());
+    const Time totalDelay = delay + txTime;
     std::cout << "[SatChannel] scheduling delivery to node "
               << receiver->GetNode()->GetId()
               << ", next hop " << Ipv4Address(nextHopIp)
-              << ", delay " << delay << '\n';
+              << ", delay " << totalDelay << '\n';
 
     Simulator::ScheduleWithContext(
         receiver->GetNode()->GetId(),
-        delay,
+        totalDelay,
         &SatNetDevice::ReceiveFromChannel,
         receiver,
         packet->Copy(),
