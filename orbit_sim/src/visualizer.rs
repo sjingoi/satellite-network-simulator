@@ -1,15 +1,13 @@
 use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GREEN, LIME_GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, scene::SceneNode3d, window::Window};
 use std::{f64::consts::{PI, TAU}, path::Path, time::{SystemTime}};
 
-use crate::{constellation::Constellation, orbits::Planet};
+use crate::EARTH;
 
 const SCALE: f64 = 1e7;
 const TIME_SCALE: f64 = 1.0;
 const MAX_RANGE_METRES: f64 = 700_000.0;
 const MIN_RANGE_METRES: f64 = 400_000.0;
 const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
-pub const NUM_GROUPS: u8 = 32;
-pub const NUM_SAT_PER_GROUP: u8 = 64;
 
 pub fn visualize() {
     kiss3d::pollster::block_on(visualize_async());
@@ -17,13 +15,7 @@ pub fn visualize() {
 
 async fn visualize_async() {
 
-    let earth = Planet {
-        mass: 5.9722e24,
-        radius: 6.371e6,
-        sr_day: 8.6164091e4,
-    };
-
-    let constellation = Constellation::new(&earth, NUM_GROUPS, NUM_SAT_PER_GROUP);
+    let constellation = crate::constellation();
     let ellipses = constellation.render_ellipses(SCALE);
 
     // Plot
@@ -40,7 +32,7 @@ async fn visualize_async() {
     // kiss3d's sphere has its poles on Y, with the image's top row (north) at -Y.
     // Rotating -90° about X sends -Y to +Z, so north points up the Z axis.
     let earth_base_rot = Quat::from_axis_angle(Vec3::X, -std::f32::consts::FRAC_PI_2);
-    let mut earth_sphere = scene.add_sphere((earth.radius / SCALE) as f32)
+    let mut earth_sphere = scene.add_sphere((EARTH.radius / SCALE) as f32)
         .set_texture_from_file(Path::new("assets/EarthColorMap-4k.jpg"), "earth")
         .set_rotation(earth_base_rot);
 
@@ -115,7 +107,7 @@ async fn visualize_async() {
 
         // Spin about the world Z (polar) axis: one full turn per sidereal day.
         // Wrap in f64 before casting so the angle keeps f32 precision over long runs.
-        let spin = (TAU * time_elapsed / earth.sr_day).rem_euclid(TAU) as f32;
+        let spin = (TAU * time_elapsed / EARTH.sr_day).rem_euclid(TAU) as f32;
         earth_sphere.set_rotation(Quat::from_axis_angle(Vec3::Z, spin) * earth_base_rot);
     }
     
