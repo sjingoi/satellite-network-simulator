@@ -46,7 +46,7 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
 
     let mut time_elapsed: f64 = 0.0;
     let mut ref_time = SystemTime::now();
-    let mut topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
+    let mut topology = constellation.topology(&earth, time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
     let mut last_topology = time_elapsed;
     println!("Satellites without neighbors: {}",
         topology.neighbors.values().filter(|neighbors| neighbors.is_empty()).count());
@@ -64,7 +64,7 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
             window.draw_polyline(ellipse);
         }
 
-        for (start, end) in topology.links(&constellation, time_elapsed) {
+        for (start, end) in topology.links(&earth, &constellation, time_elapsed) {
             let start = start / SCALE;
             let end = end / SCALE;
             window.draw_line(
@@ -104,7 +104,7 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
         ref_time = time_now;
 
         if time_elapsed - last_topology >= TOPOLOGY_INTERVAL_SEC {
-            topology = constellation.topology(time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
+            topology = constellation.topology(&earth, time_elapsed, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
             last_topology = time_elapsed;
             println!("Satellites without neighbors: {}",
                 topology.neighbors.values().filter(|neighbors| neighbors.is_empty()).count());
