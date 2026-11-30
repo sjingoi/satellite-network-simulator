@@ -93,26 +93,31 @@ impl Visual for Constellation<'_> {
     }
 }
 
-/// A topology's links, drawn between the current positions of the satellites they connect.
+/// The links of the topology in effect at the current time, drawn between the current
+/// positions of the satellites they connect. `topologies[i]` covers `[i * interval, (i + 1) * interval)`.
 struct Links<'a, 'p> {
-    topology: &'a Topology,
+    topologies: &'a [Topology],
+    interval: f64,
     constellation: &'a Constellation<'p>,
 }
 
 impl Visual for Links<'_, '_> {
     fn render(&self, window: &mut Window, time_sec: f64) {
-        for (start, end) in self.topology.links(self.constellation, time_sec) {
+        // Past the last snapshot, keep showing the last one.
+        let i = ((time_sec / self.interval) as usize).min(self.topologies.len() - 1);
+        for (start, end) in self.topologies[i].links(self.constellation, time_sec) {
             window.draw_line(to_render(start), to_render(end), LIME_GREEN, 0.5, false);
         }
     }
 }
 
 /// Time is driven externally through `set_time_elapsed` (ns-3 syncs it every pacer tick).
-pub fn visualize(constellation: &Constellation<'_>, planet: &Planet, topology: &Topology) {
-    kiss3d::pollster::block_on(visualize_async(constellation, planet, topology));
+/// `topologies[i]` is the topology from `i * topology_interval` seconds onwards.
+pub fn visualize(constellation: &Constellation<'_>, planet: &Planet, topologies: &[Topology], topology_interval: f64) {
+    kiss3d::pollster::block_on(visualize_async(constellation, planet, topologies, topology_interval));
 }
 
-async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, topology: &Topology) {
+async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, topologies: &[Topology], topology_interval: f64) {
     let mut window = Window::new("Orbit shape").await;
     window.set_ambient(1.0);
 
@@ -131,7 +136,7 @@ async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, top
         .set_rotation(planet_base_rot);
 
     let axes = Axes { len: 150.0 };
-    let links = Links { topology, constellation };
+    let links = Links { topologies, interval: topology_interval, constellation };
     let visuals: [&dyn Visual; 3] = [&axes, &links, constellation];
 
     STOP_REQUESTED.store(false, Ordering::Relaxed);

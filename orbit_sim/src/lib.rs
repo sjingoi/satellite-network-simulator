@@ -63,17 +63,19 @@ pub extern "C" fn start_visualizer() {
     let constellation = CONSTELLATION
         .get()
         .expect("Init was not called before using lib function");
-    let topology = TOPO_OVER_TIME.get()
-        .unwrap()
-        .get(0)
-        .unwrap();
+    let topologies = TOPO_OVER_TIME
+        .get()
+        .expect("Init was not called before using lib function");
+    let topology_interval = *FORWARDING_TABLE_INTERVAL
+        .get()
+        .expect("Init was not called before using lib function");
 
     let mut handle = VISUALIZER_THREAD.lock().unwrap();
     if handle.is_none() {
         *handle = Some(
             thread::Builder::new()
                 .name("visualizer".into())
-                .spawn(move || visualizer::visualize(constellation, &EARTH, topology))
+                .spawn(move || visualizer::visualize(constellation, &EARTH, topologies, topology_interval))
                 .expect("Failed to spawn visualizer thread"),
         );
     }
