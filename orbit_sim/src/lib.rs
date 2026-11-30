@@ -1,4 +1,11 @@
-use std::{process::exit, sync::{Mutex, OnceLock}, thread::{self, JoinHandle}};
+use std::{
+    fs::{self, File},
+    io::{BufRead, BufReader, BufWriter, Write},
+    path::Path,
+    process::exit,
+    sync::{Mutex, OnceLock},
+    thread::{self, JoinHandle},
+};
 
 use crate::{
     constellation::{Address, Constellation, ConstellationParams},
@@ -53,18 +60,129 @@ pub extern "C" fn init_sim(
             .collect()
     });
 
-    // Construct forwarding tables from topology
+    // Load forwarding tables from a previous run with the same parameters if one exists,
+    // otherwise compute them from the topology and export them for next time.
+    let path = Path::new(FORWARDING_TABLE_DIR).join(forwarding_table_file_name(
+        total_sim_time,
+        interval,
+        &constellation_params,
+        &topo_params,
+    ));
     FORWARD_TABLES_OVER_TIME.get_or_init(|| {
-        topo_over_time
+        if path.exists() {
+            match import_forwarding_tables(&path, interval, n_forward_tables as usize) {
+                Ok(tables) => {
+                    println!("Loaded forwarding tables from {}", path.display());
+                    return tables;
+                }
+                Err(e) => eprintln!(
+                    "Failed to load forwarding tables from {}: {e}. Recalculating.",
+                    path.display()
+                ),
+            }
+        }
+
+        let tables: Vec<ForwardingTableCollection> = topo_over_time
             .iter()
             .enumerate()
             .map(|(i, topo)| {
-                let t = i as f64 * forwaring_table_interval;
+                let t = i as f64 * interval;
                 println!("Calculating tables for time {t}");
                 topo.shortest_path_forwarding()
             })
-            .collect()
+            .collect();
+
+        match export_forwarding_tables(&path, &tables, interval) {
+            Ok(()) => println!("Wrote forwarding tables to {}", path.display()),
+            Err(e) => eprintln!("Failed to write forwarding tables to {}: {e}", path.display()),
+        }
+        tables
     });
+}
+
+/// Directory (relative to the working directory) that forwarding table exports go into.
+const FORWARDING_TABLE_DIR: &str = "forwarding_tables";
+
+/// File name that uniquely identifies a forwarding table export by the parameters that produced it.
+fn forwarding_table_file_name(
+    total_sim_time: f64,
+    interval: f64,
+    c: &ConstellationParams,
+    t: &TopoParams,
+) -> String {
+    format!(
+        "ft_type{}_{}x{}_range{}-{}m_nb{}_sim{}s_int{}s.csv",
+        c.constellation_type,
+        c.num_groups,
+        c.num_sat_per_group,
+        t.min_range,
+        t.max_range,
+        t.max_neighbours,
+        total_sim_time,
+        interval,
+    )
+}
+
+/// Reads forwarding tables written by `export_forwarding_tables`. Fails if the file is malformed
+/// or doesn't contain exactly `n_tables` tables.
+fn import_forwarding_tables(
+    path: &Path,
+    interval: f64,
+    n_tables: usize,
+) -> Result<Vec<ForwardingTableCollection>, Box<dyn std::error::Error>> {
+    let mut tables = vec![ForwardingTableCollection::new(); n_tables];
+    let parse_addr = |s: &str| s.parse::<std::net::Ipv4Addr>().map(Address::from);
+
+    for (line_no, line) in BufReader::new(File::open(path)?).lines().enumerate().skip(1) {
+        let line = line?;
+        if line.is_empty() {
+            continue;
+        }
+        let bad_line = || format!("malformed line {}: {line:?}", line_no + 1);
+        let fields: Vec<&str> = line.split(',').collect();
+        let [time, node, dest, hop] = fields[..] else {
+            return Err(bad_line().into());
+        };
+        let i = (time.parse::<f64>()? / interval).round() as usize;
+        tables
+            .get_mut(i)
+            .ok_or_else(|| format!("table time {time}s is out of range ({})", bad_line()))?
+            .entry(parse_addr(node)?)
+            .or_default()
+            .insert(parse_addr(dest)?, parse_addr(hop)?);
+    }
+
+    if let Some(i) = tables.iter().position(|t| t.is_empty()) {
+        return Err(format!("no entries for table at time {}s", i as f64 * interval).into());
+    }
+    Ok(tables)
+}
+
+/// Writes every forwarding table as CSV rows `time_s,node,dest,next_hop`, sorted by time, node, dest.
+fn export_forwarding_tables(
+    path: &Path,
+    tables: &[ForwardingTableCollection],
+    interval: f64,
+) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let fmt_addr = |a: Address| std::net::Ipv4Addr::from(a);
+    let mut out = BufWriter::new(File::create(path)?);
+    writeln!(out, "time_s,node,dest,next_hop")?;
+    for (i, collection) in tables.iter().enumerate() {
+        let time = i as f64 * interval;
+        let mut nodes: Vec<_> = collection.iter().collect();
+        nodes.sort_unstable_by_key(|(node, _)| **node);
+        for (node, table) in nodes {
+            let mut entries: Vec<_> = table.iter().collect();
+            entries.sort_unstable_by_key(|(dest, _)| **dest);
+            for (dest, hop) in entries {
+                writeln!(out, "{time},{},{},{}", fmt_addr(*node), fmt_addr(*dest), fmt_addr(*hop))?;
+            }
+        }
+    }
+    out.flush()
 }
 
 #[unsafe(no_mangle)]

@@ -8,3 +8,6 @@ target/
 
 # Packet captures from simulation runs
 *.pcap
+
+# Forwarding table exports from simulation runs
+forwarding_tables/
