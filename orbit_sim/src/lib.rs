@@ -1,4 +1,4 @@
-use std::{sync::{Mutex, OnceLock}, thread::{self, JoinHandle}};
+use std::{process::exit, sync::{Mutex, OnceLock}, thread::{self, JoinHandle}};
 
 use crate::{
     constellation::{Address, Constellation},
@@ -35,15 +35,22 @@ static EARTH: Planet = Planet {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn init_sim(total_sim_time: f64, forwaring_table_interval: f64) {
-    let forwaring_table_interval = *FORWARDING_TABLE_INTERVAL.get_or_init(|| forwaring_table_interval);
-    let n_forward_tables = (total_sim_time / forwaring_table_interval) as u32 + 1;
+    let interval = *FORWARDING_TABLE_INTERVAL.get_or_init(|| forwaring_table_interval);
+    let n_forward_tables = (total_sim_time / interval) as u32 + 1;
     let constellation = CONSTELLATION.get_or_init(|| Constellation::new(&EARTH, NUM_GROUPS, NUM_SAT_PER_GROUP));
 
     // Construct topology
     let topo_over_time = TOPO_OVER_TIME.get_or_init(|| {
         (0..n_forward_tables)
-            .map(|i| i as f64 * forwaring_table_interval)
-            .map(|time| constellation.topology(time, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS))
+            .map(|i: u32| i as f64 * interval)
+            .map(|time| {
+                let topo = constellation.topology(time + interval / 2.0, MIN_RANGE_METRES, MAX_RANGE_METRES, MAX_SAT_NEIGHBORS);
+                if !topo.all_nodes_reachable() {
+                    println!("Topology has disconnected nodes.");
+                    exit(-1);
+                }
+                topo
+            })
             .collect()
     });
 
@@ -51,7 +58,12 @@ pub extern "C" fn init_sim(total_sim_time: f64, forwaring_table_interval: f64) {
     FORWARD_TABLES_OVER_TIME.get_or_init(|| {
         topo_over_time
             .iter()
-            .map(|topo| topo.shortest_path_forwarding())
+            .enumerate()
+            .map(|(i, topo)| {
+                let t = i as f64 * forwaring_table_interval;
+                println!("Calculating tables for time {t}");
+                topo.shortest_path_forwarding()
+            })
             .collect()
     });
 }

@@ -125,8 +125,31 @@ impl Topology {
     pub fn shortest_path_forwarding(&self) -> ForwardingTableCollection {
         self.nodes()
             .into_iter()
-            .map(|node| (node, self.forward_search(node)))
+            .map(|node| {
+                // println!("Calculating fwd table for node {i} / {size}");
+                (node, self.forward_search(node))
+            })
             .collect()
+    }
+
+    /// Links are bidirectional, so if one node can reach every other node,
+    /// every node can reach every other node. DFS from an arbitrary start.
+    pub fn all_nodes_reachable(&self) -> bool {
+        let Some(&start) = self.neighbors.keys().next() else {
+            return true;
+        };
+
+        let mut visited: HashSet<Address> = HashSet::from([start]);
+        let mut stack = vec![start];
+        while let Some(node) = stack.pop() {
+            for link in &self.neighbors[&node] {
+                if visited.insert(link.to) {
+                    stack.push(link.to);
+                }
+            }
+        }
+
+        visited.len() == self.neighbors.len()
     }
 }
 
