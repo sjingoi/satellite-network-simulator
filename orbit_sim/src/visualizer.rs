@@ -1,7 +1,7 @@
 use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GREEN, LIME_GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, scene::SceneNode3d, window::Window};
 use std::{f64::consts::{PI, TAU}, path::Path, time::{SystemTime}};
 
-use crate::EARTH;
+use crate::{constellation::Constellation, orbits::Planet};
 
 const SCALE: f64 = 1e7;
 const TIME_SCALE: f64 = 1.0;
@@ -9,11 +9,11 @@ const MAX_RANGE_METRES: f64 = 700_000.0;
 const MIN_RANGE_METRES: f64 = 400_000.0;
 const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
 
-pub fn visualize(constellation: &crate::constellation::Constellation<'_>) {
-    kiss3d::pollster::block_on(visualize_async(constellation));
+pub fn visualize(constellation: &Constellation<'_>, earth: &Planet) {
+    kiss3d::pollster::block_on(visualize_async(constellation, earth));
 }
 
-async fn visualize_async(constellation: &crate::constellation::Constellation<'_>) {
+async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet) {
 
     let ellipses = constellation.render_ellipses(SCALE);
 
@@ -31,7 +31,7 @@ async fn visualize_async(constellation: &crate::constellation::Constellation<'_>
     // kiss3d's sphere has its poles on Y, with the image's top row (north) at -Y.
     // Rotating -90° about X sends -Y to +Z, so north points up the Z axis.
     let earth_base_rot = Quat::from_axis_angle(Vec3::X, -std::f32::consts::FRAC_PI_2);
-    let mut earth_sphere = scene.add_sphere((EARTH.radius / SCALE) as f32)
+    let mut earth_sphere = scene.add_sphere((earth.radius / SCALE) as f32)
         .set_texture_from_file(Path::new("assets/EarthColorMap-4k.jpg"), "earth")
         .set_rotation(earth_base_rot);
 
@@ -106,7 +106,7 @@ async fn visualize_async(constellation: &crate::constellation::Constellation<'_>
 
         // Spin about the world Z (polar) axis: one full turn per sidereal day.
         // Wrap in f64 before casting so the angle keeps f32 precision over long runs.
-        let spin = (TAU * time_elapsed / EARTH.sr_day).rem_euclid(TAU) as f32;
+        let spin = (TAU * time_elapsed / earth.sr_day).rem_euclid(TAU) as f32;
         earth_sphere.set_rotation(Quat::from_axis_angle(Vec3::Z, spin) * earth_base_rot);
     }
     

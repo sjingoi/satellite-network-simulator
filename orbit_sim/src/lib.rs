@@ -12,6 +12,7 @@ mod topology;
 
 pub const NUM_GROUPS: u8 = 32;
 pub const NUM_SAT_PER_GROUP: u8 = 64;
+const SPEED_OF_LIGHT: f64 = 299_792_458.0;
 
 static EARTH: Planet = Planet {
     mass: 5.9722e24,
@@ -29,7 +30,7 @@ fn constellation() -> &'static Constellation<'static> {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn start_visualizer() {
-    visualizer::visualize(constellation());
+    visualizer::visualize(constellation(), &EARTH);
 }
 
 #[unsafe(no_mangle)]
@@ -42,20 +43,20 @@ pub extern "C" fn set_visualizer_time(_time_s: f64) {
 /// One-way latency (ms) of the direct link from `source` to `target` at `time_s` (seconds).
 /// The two nodes must be neighbours.
 #[unsafe(no_mangle)]
-pub extern "C" fn sim_latency_ms(_source: Address, _target: Address, _time_s: f64) -> f64 {
+pub extern "C" fn sim_latency_ms(source: Address, target: Address, time_s: f64) -> f64 {
     let constellation = constellation();
     let (source_satellite, source_orbit) = constellation
-        .get_satellite_and_orbit_by_address(_source)
+        .get_satellite_and_orbit_by_address(source)
         .expect("source address not found in constellation");
     let (target_satellite, target_orbit) = constellation
-        .get_satellite_and_orbit_by_address(_target)
+        .get_satellite_and_orbit_by_address(target)
         .expect("target address not found in constellation");
 
-    let source_position = source_satellite.position(source_orbit, _time_s);
-    let target_position = target_satellite.position(target_orbit, _time_s);
+    let source_position = source_satellite.position(source_orbit, time_s);
+    let target_position = target_satellite.position(target_orbit, time_s);
 
     let distance_m = source_position.distance(target_position);
-    distance_m / 299_792_458.0 * 1000.0
+    distance_m / SPEED_OF_LIGHT * 1000.0
 }
 
 /// Packet loss of the direct link from `source` to `target` at `time_s` (seconds),
