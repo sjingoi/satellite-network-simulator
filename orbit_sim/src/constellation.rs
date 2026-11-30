@@ -115,7 +115,14 @@ impl<'a> Constellation<'a> {
             .collect()
     }
 
-    pub fn topology(&self, time: f64, min_range: f64, max_range: f64, max_nbr: usize) -> Topology {
+    pub fn topology(
+        &self,
+        planet: &Planet,
+        time: f64,
+        min_range: f64,
+        max_range: f64,
+        max_nbr: usize,
+    ) -> Topology {
         let satellites: Vec<(Address, DVec3)> = self
             .groups
             .iter()
@@ -125,6 +132,11 @@ impl<'a> Constellation<'a> {
                 })
             })
             .collect();
+        let stations: Vec<(Address, DVec3)> = self
+            .stations
+            .iter()
+            .map(|station| (station.address, station.position(planet, time)))
+            .collect();
         let mut neighbors: HashMap<Address, Vec<Address>> = satellites
             .iter()
             .map(|(address, _)| (*address, Vec::new()))
@@ -133,17 +145,29 @@ impl<'a> Constellation<'a> {
         let min_range_sqr = min_range.powi(2);
         let max_range_sqr = max_range.powi(2);
 
-        for (i, &(id_a, position_a)) in satellites.iter().enumerate() {
-            for &(id_b, position_b) in &satellites[i + 1..] {
-                let dist_sqr = position_a.distance_squared(position_b);
+        for (i, &(a_addr, a_pos)) in satellites.iter().enumerate() {
+            for &(b_addr, b_pos) in &satellites[i + 1..] {
+                let dist_sqr = a_pos.distance_squared(b_pos);
                 if min_range_sqr <= dist_sqr
                     && dist_sqr <= max_range_sqr
-                    && neighbors[&id_a].len() < max_nbr
-                    && neighbors[&id_b].len() < max_nbr
+                    && neighbors[&a_addr].len() < max_nbr
+                    && neighbors[&b_addr].len() < max_nbr
                 {
-                    neighbors.get_mut(&id_a).unwrap().push(id_b);
-                    neighbors.get_mut(&id_b).unwrap().push(id_a);
+                    neighbors.get_mut(&a_addr).unwrap().push(b_addr);
+                    neighbors.get_mut(&b_addr).unwrap().push(a_addr);
                 }
+            }
+        }
+
+        for (stn_addr, stn_pos) in &stations {
+            let closest = satellites
+                .iter()
+                .map(|(address, position)| (*address, stn_pos.distance_squared(*position)))
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+
+            if let Some((sat_addr, _)) = closest {
+                neighbors.entry(*stn_addr).or_default().push(sat_addr);
+                neighbors.get_mut(&sat_addr).unwrap().push(*stn_addr);
             }
         }
 
