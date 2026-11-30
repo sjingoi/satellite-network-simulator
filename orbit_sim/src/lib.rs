@@ -29,7 +29,7 @@ fn constellation() -> &'static Constellation<'static> {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn start_visualizer() {
-    visualizer::visualize();
+    visualizer::visualize(constellation());
 }
 
 #[unsafe(no_mangle)]

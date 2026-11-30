@@ -9,13 +9,12 @@ const MAX_RANGE_METRES: f64 = 700_000.0;
 const MIN_RANGE_METRES: f64 = 400_000.0;
 const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
 
-pub fn visualize() {
-    kiss3d::pollster::block_on(visualize_async());
+pub fn visualize(constellation: &crate::constellation::Constellation<'_>) {
+    kiss3d::pollster::block_on(visualize_async(constellation));
 }
 
-async fn visualize_async() {
+async fn visualize_async(constellation: &crate::constellation::Constellation<'_>) {
 
-    let constellation = crate::constellation();
     let ellipses = constellation.render_ellipses(SCALE);
 
     // Plot
