@@ -25,21 +25,25 @@ async fn visualize_async() {
     };
 
     let stations = vec![
+        // UTSC
         Station {
             address: 0x0001_0000,
             latitude: 43.784423,
             longtitude: -79.187419,
         },
+        // Philippines
         Station {
             address: 0x0001_0001,
             latitude: 14.599512,
             longtitude: 120.984220,
         },
+        // Romania
         Station {
             address: 0x0001_0002,
             latitude: 44.426767,
             longtitude: 26.102538,
         },
+        // Sri Lanka
         Station {
             address: 0x0001_0003,
             latitude: 6.894070,
@@ -117,6 +121,14 @@ async fn visualize_async() {
             }
         }
 
+        for station in &constellation.stations {
+            let pos = station.position(&earth, time_elapsed) / SCALE;
+            window.draw_point(
+                Vec3::new(pos.x as f32, pos.y as f32, pos.z as f32),
+                RED,
+                10.0,
+            );
+        }
         
         let time_now = SystemTime::now();
         let time_delta = time_now

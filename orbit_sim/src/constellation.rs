@@ -43,6 +43,18 @@ pub struct Station {
     pub longtitude: f64,
 }
 
+impl Station {
+    pub fn position(&self, planet: &Planet, time_sec: f64) -> DVec3 {
+        let lat = self.latitude.to_radians();
+        let long = self.longtitude.to_radians();
+        let spin = (TAU * time_sec / planet.sr_day).rem_euclid(TAU);
+        let angle = long + PI + spin;
+        let (sin_lat, cos_lat) = lat.sin_cos();
+        let (sin_angle, cos_angle) = angle.sin_cos();
+        DVec3::new(cos_lat * cos_angle, cos_lat * sin_angle, sin_lat) * planet.radius
+    }
+}
+
 #[derive(Debug)]
 pub struct SatelliteGroup<'a> {
     pub orbit: Orbit<'a>,
