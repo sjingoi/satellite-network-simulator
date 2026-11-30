@@ -5,12 +5,12 @@ use crate::{constellation::Constellation, orbits::Planet};
 
 const SCALE: f64 = 1e7;
 const TIME_SCALE: f64 = 1.0;
-const MAX_RANGE_METRES: f64 = 700_000.0;
-const MIN_RANGE_METRES: f64 = 400_000.0;
+pub const MAX_RANGE_METRES: f64 = 1400_000.0;
+pub const MIN_RANGE_METRES: f64 = 100_000.0;
 const MAX_SAT_NEIGHBORS: usize = 4;
 const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
-pub const NUM_GROUPS: u8 = 32;
-pub const NUM_SAT_PER_GROUP: u8 = 64;
+pub const NUM_GROUPS: u8 = 16;
+pub const NUM_SAT_PER_GROUP: u8 = 32;
 
 pub fn visualize() {
     kiss3d::pollster::block_on(visualize_async());
@@ -87,11 +87,9 @@ async fn visualize_async() {
 
         window.draw_point(Vec3 { x: (1.2e7 / SCALE) as f32, y: 0.0, z: 0.0 }, RED, 8.0);
 
-        for group in &constellation.groups {
-            for sat in &group.satellites {
-                let sat_pos = sat.position(&group.orbit, time_elapsed) / SCALE;
-                window.draw_point(Vec3::new(sat_pos.x as f32, sat_pos.y as f32, sat_pos.z as f32), YELLOW, 6.0);
-            }
+        for (_, sat_pos) in constellation.positions(time_elapsed) {
+            let sat_pos = sat_pos / SCALE;
+            window.draw_point(Vec3::new(sat_pos.x as f32, sat_pos.y as f32, sat_pos.z as f32), YELLOW, 6.0);
         }
 
         

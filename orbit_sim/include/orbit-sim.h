@@ -10,6 +10,9 @@ extern "C" {
 
 typedef uint32_t Address32;
 
+// Initialize rust simulation
+void init_sim(double total_sim_time, double forwaring_table_interval);
+
 // Opens the visualizer window. Blocks until the window is closed.
 void start_visualizer(void);
 

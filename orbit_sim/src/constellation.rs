@@ -75,6 +75,19 @@ impl<'a> Constellation<'a> {
         Self { groups }
     }
 
+    /// Iterates over every satellite in the constellation, paired with the orbit it follows.
+    pub fn satellites(&self) -> impl Iterator<Item = (&Orbit<'a>, &Sattelite)> + '_ {
+        self.groups.iter().flat_map(|group| {
+            group.satellites.iter().map(move |satellite| (&group.orbit, satellite))
+        })
+    }
+
+    /// Address and position of every satellite at `time_sec`.
+    pub fn positions(&self, time_sec: f64) -> impl Iterator<Item = (Address, DVec3)> + '_ {
+        self.satellites()
+            .map(move |(orbit, satellite)| (satellite.address, satellite.position(orbit, time_sec)))
+    }
+
     pub fn render_ellipses(&self, scale: f64) -> Vec<Polyline3d> {
         self.groups
             .iter()
@@ -96,15 +109,7 @@ impl<'a> Constellation<'a> {
     }
 
     pub fn topology(&self, time: f64, min_range: f64, max_range: f64, max_nbr: usize) -> Topology {
-        let satellites: Vec<(Address, DVec3)> = self
-            .groups
-            .iter()
-            .flat_map(|group| {
-                group.satellites.iter().map(move |satellite| {
-                    (satellite.address, satellite.position(&group.orbit, time))
-                })
-            })
-            .collect();
+        let satellites: Vec<(Address, DVec3)> = self.positions(time).collect();
         let mut neighbors: HashMap<Address, Vec<Link>> = satellites
             .iter()
             .map(|(address, _)| (*address, Vec::new()))

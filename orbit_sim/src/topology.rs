@@ -68,15 +68,7 @@ pub struct Topology {
 
 impl Topology {
     pub fn links(&self, constellation: &Constellation<'_>, time_sec: f64) -> Vec<(DVec3, DVec3)> {
-        let positions: HashMap<_, _> = constellation
-            .groups
-            .iter()
-            .flat_map(|group| {
-                group.satellites.iter().map(move |satellite| {
-                    (satellite.address, satellite.position(&group.orbit, time_sec))
-                })
-            })
-            .collect();
+        let positions: HashMap<_, _> = constellation.positions(time_sec).collect();
 
         let mut lines = Vec::new();
         for (&from, neighbors) in &self.neighbors {
@@ -126,7 +118,6 @@ impl Topology {
                 }
             }
         }
-        table.print();
 
         table
     }

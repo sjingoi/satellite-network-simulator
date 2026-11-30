@@ -1,4 +1,4 @@
-use std::{cell::OnceCell, f64::consts::{PI, TAU}};
+use std::{sync::OnceLock, f64::consts::{PI, TAU}};
 use crate::utils::{VecDVec3Ext, sample_u_circ};
 use glam::{DAffine3, DVec3};
 
@@ -60,8 +60,8 @@ pub struct OrbitParams {
     asc_node_lon: f64, // Longitue of the asending node (latitude where orbit crosses equator going up)
 
     // Memoized calculations
-    affine_3d: OnceCell<DAffine3>,
-    affine_2d_to_3d: OnceCell<DAffine3>,
+    affine_3d: OnceLock<DAffine3>,
+    affine_2d_to_3d: OnceLock<DAffine3>,
 }
 
 impl OrbitParams {
@@ -153,8 +153,8 @@ impl<'a> Orbit<'a> {
                 inclincation: inclination,
                 asc_node_lon: asc_node_lon,
 
-                affine_3d: OnceCell::new(), 
-                affine_2d_to_3d: OnceCell::new()
+                affine_3d: OnceLock::new(), 
+                affine_2d_to_3d: OnceLock::new()
             },
         }
     }

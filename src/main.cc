@@ -10,6 +10,7 @@
 #include "ipv4-sat-routing.h"
 
 #define MAX_NODES 2000
+#define MAX_SIM_TIME_SECONDS 50
 
 using namespace ns3;
 
@@ -53,7 +54,8 @@ Address32 stoa(const char *address) {
 }
 
 int main() {
-    // start_visualizer();
+    start_visualizer();
+    init_sim(MAX_SIM_TIME_SECONDS, 10);
     Address32 node_addresses[MAX_NODES];
     std::unordered_map<Address32, Ptr<Node>> node_by_addr;
     
@@ -66,7 +68,7 @@ int main() {
 
     auto csma = CreateObject<CsmaChannel>();
     csma->SetAttribute("DataRate", StringValue("1Mbps"));
-    csma->SetAttribute("Delay", StringValue("50ms"));
+    csma->SetAttribute("Delay", StringValue("5ms"));
     // csma.SetChannelAttribute("DataRate", StringValue("1Mbps"));
     // csma.SetChannelAttribute("Delay", StringValue("2ms"));
     // NetDeviceContainer devices = csma->Install(nodes);
@@ -79,7 +81,6 @@ int main() {
 
         auto node = nodes.Get(i);
         auto node_addr = node_addresses[i];
-        std::cout << node_addr << std::endl;
         node_by_addr[node_addr] = node;
         InstallStack(node);
 
@@ -114,17 +115,23 @@ int main() {
     // address.SetBase("10.1.1.0", "255.255.255.0");
     // Ipv4InterfaceContainer interfaces = address.Assign(devices);
 
-    PingHelper ping = PingHelper(Ipv4Address("67.0.1.0"));
-    ping.SetAttribute("Count", UintegerValue(6));
-    ping.SetAttribute("Interval", TimeValue(Seconds(1)));
+    V4TraceRouteHelper traceroute(Ipv4Address("0.0.4.10"));
+    traceroute.SetAttribute("Verbose", BooleanValue(true));
+    traceroute.SetAttribute("MaxHop", UintegerValue(30));
+    traceroute.SetAttribute("ProbeNum", UintegerValue(3));
+    traceroute.SetAttribute("Timeout", TimeValue(Seconds(50)));
 
-    // auto node_to_ping = node_by_addr.at(node_addresses[0]);
-    ApplicationContainer app = ping.Install(node_by_addr.at(stoa("67.0.0.1")));
+    std::cout << "Hello" << std::endl;
+
+    ApplicationContainer app = traceroute.Install(node_by_addr[Ipv4Address("0.0.0.0").Get()]);
     app.Start(Seconds(1.0));
-    app.Stop(Seconds(20.0));
+    app.Stop(Seconds(30.0));
 
-    CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
-    
+    Ptr<OutputStreamWrapper> stream = Create<OutputStreamWrapper>(&std::cout);
+    traceroute.PrintTraceRouteAt(node_by_addr[Ipv4Address("0.0.0.0").Get()], stream);
+
+    // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
+    Simulator::Stop(Seconds(MAX_SIM_TIME_SECONDS));
     Simulator::Run();
     Simulator::Destroy();
     return 0;
