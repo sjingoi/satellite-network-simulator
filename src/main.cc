@@ -124,7 +124,7 @@ int main() {
     app.Stop(Seconds(20.0));
 
     CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
-    
+    // std::cout << "Latency: " << sim_latency_ms(0, 1, 0) << " ms" << std::endl; // just a quick check to see if latency stuff works
     Simulator::Run();
     Simulator::Destroy();
     return 0;

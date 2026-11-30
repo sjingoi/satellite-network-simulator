@@ -1,4 +1,8 @@
-use crate::constellation::Address;
+use crate::{constellation::{Address, Constellation}, 
+    orbits::{Planet}
+};
+
+use std::sync::OnceLock;
 
 mod orbits;
 mod utils;
@@ -6,9 +10,27 @@ mod visualizer;
 mod constellation;
 mod topology;
 
+pub const NUM_GROUPS: u8 = 32;
+pub const NUM_SAT_PER_GROUP: u8 = 64;
+const C: f64 = 299_792_458.0;
+
+static EARTH: Planet = Planet {
+    mass: 5.9722e24,
+    radius: 6.371e6,
+    sr_day: 8.6164091e4,
+};
+
+static CONSTELLATION: OnceLock<Constellation<'static>> = OnceLock::new();
+
+fn constellation() -> &'static Constellation<'static> {
+    CONSTELLATION.get_or_init(|| {
+        Constellation::new(&EARTH, NUM_GROUPS, NUM_SAT_PER_GROUP)
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn start_visualizer() {
-    visualizer::visualize();
+    visualizer::visualize(constellation(), &EARTH);
 }
 
 #[unsafe(no_mangle)]
@@ -21,8 +43,20 @@ pub extern "C" fn set_visualizer_time(_time_s: f64) {
 /// One-way latency (ms) of the direct link from `source` to `target` at `time_s` (seconds).
 /// The two nodes must be neighbours.
 #[unsafe(no_mangle)]
-pub extern "C" fn sim_latency_ms(_source: Address, _target: Address, _time_s: f64) -> f64 {
-    0.0 // 0ms
+pub extern "C" fn sim_latency_ms(source: Address, target: Address, time_s: f64) -> f64 {
+    let constellation = constellation();
+    let (source_satellite, source_orbit) = constellation
+        .get_satellite_and_orbit_by_address(source)
+        .expect("source address not found in constellation");
+    let (target_satellite, target_orbit) = constellation
+        .get_satellite_and_orbit_by_address(target)
+        .expect("target address not found in constellation");
+
+    let source_position = source_satellite.position(source_orbit, time_s);
+    let target_position = target_satellite.position(target_orbit, time_s);
+
+    let distance_m = source_position.distance(target_position);
+    distance_m / C * 1000.0
 }
 
 /// Packet loss of the direct link from `source` to `target` at `time_s` (seconds),
