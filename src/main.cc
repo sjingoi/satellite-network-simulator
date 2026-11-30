@@ -9,8 +9,17 @@
 
 #include "ipv4-sat-routing.h"
 
+#include <chrono>
+#include <thread>
+
 #define MAX_NODES 2000
 #define MAX_SIM_TIME_SECONDS 50
+// Initial simulated seconds per wall-clock second: 1.0 = real time, 10.0 = 10x faster,
+// 0.5 = half speed. Can be changed at runtime with set_time_scale().
+#define TIME_SCALE 1.0
+// How often (in simulated time) the pacer syncs with the wall clock. Events between
+// two pacer ticks run back to back, so this is the timing granularity.
+#define PACER_STEP_MS 5
 
 using namespace ns3;
 
@@ -31,6 +40,45 @@ void InstallStack(Ptr<Node> node)
     Ptr<ArpL3Protocol> arp = node->GetObject<ArpL3Protocol>();
     Ptr<TrafficControlLayer> tc = node->GetObject<TrafficControlLayer>();
     arp->SetTrafficControl(tc);
+}
+
+// Pacing state: wall-clock time `wall` corresponds to simulated time `sim`, and from
+// there the simulation advances `scale` simulated seconds per wall-clock second.
+// Re-anchored whenever the scale changes, so a speed change never makes time jump.
+struct PacerAnchor {
+    std::chrono::steady_clock::time_point wall;
+    double sim;
+    double scale;
+};
+static PacerAnchor g_pacer;
+
+static void ReanchorPacer(double scale)
+{
+    g_pacer = {std::chrono::steady_clock::now(), Simulator::Now().GetSeconds(), scale};
+}
+
+// Each tick: sleep until the wall clock catches up with the current simulated time,
+// push that time to the visualizer, and adopt whatever time scale it hands back.
+// If the simulation falls behind, the sleep returns immediately and it runs flat out.
+void Pace(Time step)
+{
+    auto ahead = std::chrono::duration<double>((Simulator::Now().GetSeconds() - g_pacer.sim) / g_pacer.scale);
+    std::this_thread::sleep_until(
+        g_pacer.wall + std::chrono::duration_cast<std::chrono::steady_clock::duration>(ahead));
+
+    double scale = sync_visualizer_time(Simulator::Now().GetSeconds());
+    if (!(scale > 0)) {
+        // Paused (also catches NaN): hold simulated time until the scale is positive again.
+        do {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            scale = sync_visualizer_time(Simulator::Now().GetSeconds());
+        } while (!(scale > 0));
+        ReanchorPacer(scale);
+    } else if (scale != g_pacer.scale) {
+        ReanchorPacer(scale);
+    }
+
+    Simulator::Schedule(step, &Pace, step);
 }
 
 // 00:00:XX:XX:XX:XX, where XX:XX:XX:XX is the node's IPv4 address.
@@ -55,7 +103,6 @@ Address32 stoa(const char *address) {
 
 int main() {
     init_sim(MAX_SIM_TIME_SECONDS, 10);
-    start_visualizer();
     Address32 node_addresses[MAX_NODES];
     std::unordered_map<Address32, Ptr<Node>> node_by_addr;
     
@@ -131,7 +178,13 @@ int main() {
 
     // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
     Simulator::Stop(Seconds(MAX_SIM_TIME_SECONDS));
+    // Start the pacer and the visualizer right before Run() so both clocks begin together.
+    set_time_scale(TIME_SCALE);
+    ReanchorPacer(TIME_SCALE);
+    start_visualizer();
+    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS));
     Simulator::Run();
+    stop_visualizer();
     Simulator::Destroy();
     return 0;
 }

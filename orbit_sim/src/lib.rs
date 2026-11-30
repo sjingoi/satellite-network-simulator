@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::{sync::{Mutex, OnceLock}, thread::{self, JoinHandle}};
 
 use crate::{
     constellation::{Address, Constellation},
@@ -19,13 +19,13 @@ pub const NUM_SAT_PER_GROUP: u8 = 32;
 pub const MAX_RANGE_METRES: f64 = 1400_000.0;
 pub const MIN_RANGE_METRES: f64 = 100_000.0;
 const MAX_SAT_NEIGHBORS: usize = 4;
-const TOPOLOGY_INTERVAL_SEC: f64 = 10.0;
 
 static CONSTELLATION: OnceLock<Constellation<'static>> = OnceLock::new();
 
 static TOPO_OVER_TIME: OnceLock<Vec<Topology>> = OnceLock::new();
 static FORWARD_TABLES_OVER_TIME: OnceLock<Vec<ForwardingTableCollection>> = OnceLock::new();
 static FORWARDING_TABLE_INTERVAL: OnceLock<f64> = OnceLock::new();
+static VISUALIZER_THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 static EARTH: Planet = Planet {
     mass: 5.9722e24,
@@ -57,6 +57,8 @@ pub extern "C" fn init_sim(total_sim_time: f64, forwaring_table_interval: f64) {
 }
 
 #[unsafe(no_mangle)]
+/// Starts the visualizer on its own thread and returns immediately.
+/// Its time comes from `sync_visualizer_time`. Calling it again while the visualizer is already running does nothing.
 pub extern "C" fn start_visualizer() {
     let constellation = CONSTELLATION
         .get()
@@ -65,14 +67,43 @@ pub extern "C" fn start_visualizer() {
         .unwrap()
         .get(0)
         .unwrap();
-    visualizer::visualize(constellation, &EARTH, &topology);
+
+    let mut handle = VISUALIZER_THREAD.lock().unwrap();
+    if handle.is_none() {
+        *handle = Some(
+            thread::Builder::new()
+                .name("visualizer".into())
+                .spawn(move || visualizer::visualize(constellation, &EARTH, topology))
+                .expect("Failed to spawn visualizer thread"),
+        );
+    }
 }
 
+/// Closes the visualizer window and waits for its thread to finish.
+/// Call before the program exits: letting the process exit while the window is
+/// still rendering crashes during teardown. Does nothing if it isn't running.
 #[unsafe(no_mangle)]
-pub extern "C" fn set_visualizer_time(_time_s: f64) {
-    // Its possible that we let NS3 control time for the simulator, and have it tell the visualizer
-    // the current time. The visualizer will continue to run even without NS3 telling it the time by just
-    // running the simulation the way it already does.
+pub extern "C" fn stop_visualizer() {
+    if let Some(handle) = VISUALIZER_THREAD.lock().unwrap().take() {
+        visualizer::request_stop();
+        let _ = handle.join();
+    }
+}
+
+/// Sets the simulation time (seconds) shown by the visualizer and returns the current
+/// time scale (simulated seconds per wall-clock second). ns-3 calls this every pacer
+/// tick and paces itself to the returned value; <= 0 means paused.
+#[unsafe(no_mangle)]
+pub extern "C" fn sync_visualizer_time(time_s: f64) -> f64 {
+    visualizer::set_time_elapsed(time_s);
+    visualizer::time_scale()
+}
+
+/// Sets the time scale returned by `sync_visualizer_time`
+/// (1.0 = real time, 10.0 = 10x faster, <= 0 = paused).
+#[unsafe(no_mangle)]
+pub extern "C" fn set_time_scale(scale: f64) {
+    visualizer::set_time_scale(scale);
 }
 
 /// One-way latency (ms) of the direct link from `source` to `target` at `time_s` (seconds).

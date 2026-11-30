@@ -1,4 +1,10 @@
-target
-build
-dependencies
+# Rust build output (any crate)
+target/
+
+# CMake / ns-3 build output and fetched dependencies (repo root only, so
+# folders with these names inside vendored crates are still committed)
+/build/
+/dependencies/
+
+# Packet captures from simulation runs
 *.pcap

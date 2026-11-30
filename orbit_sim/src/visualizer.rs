@@ -1,11 +1,42 @@
 use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GREEN, LIME_GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, scene::SceneNode3d, window::Window};
-use std::{f64::consts::{PI, TAU}, path::Path, time::{SystemTime}};
+use std::{f64::consts::{PI, TAU}, path::Path, sync::atomic::{AtomicBool, AtomicU64, Ordering}};
 
 use crate::{constellation::Constellation, orbits::Planet, topology::{Topology}};
 
 const SCALE: f64 = 1e7;
-const TIME_SCALE: f64 = 1.0;
 
+// Simulation time in seconds, stored as f64 bits (0u64 == 0.0f64).
+static TIME_ELAPSED: AtomicU64 = AtomicU64::new(0);
+
+pub fn time_elapsed() -> f64 {
+    f64::from_bits(TIME_ELAPSED.load(Ordering::Relaxed))
+}
+
+pub fn set_time_elapsed(t: f64) {
+    TIME_ELAPSED.store(t.to_bits(), Ordering::Relaxed);
+}
+
+// Simulated seconds per wall-clock second, stored as f64 bits. ns-3 reads it on every
+// sync and paces itself to match, so changing it (e.g. from a GUI) changes the speed.
+// <= 0 pauses the simulation.
+static TIME_SCALE: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000); // 1.0f64
+
+pub fn time_scale() -> f64 {
+    f64::from_bits(TIME_SCALE.load(Ordering::Relaxed))
+}
+
+pub fn set_time_scale(scale: f64) {
+    TIME_SCALE.store(scale.to_bits(), Ordering::Relaxed);
+}
+
+// Set from another thread to make the render loop exit and close the window.
+static STOP_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+pub fn request_stop() {
+    STOP_REQUESTED.store(true, Ordering::Relaxed);
+}
+
+/// Time is driven externally through `set_time_elapsed` (ns-3 syncs it every pacer tick).
 pub fn visualize(constellation: &Constellation<'_>, earth: &Planet, topology: &Topology) {
     kiss3d::pollster::block_on(visualize_async(constellation, earth, topology));
 }
@@ -40,10 +71,9 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet, topo
         (Vec3::Z, BLUE),
     ];
 
-    let mut time_elapsed: f64 = 0.0;
-    let mut ref_time = SystemTime::now();
+    STOP_REQUESTED.store(false, Ordering::Relaxed);
 
-    while window.render_3d(&mut scene, &mut camera).await {
+    while !STOP_REQUESTED.load(Ordering::Relaxed) && window.render_3d(&mut scene, &mut camera).await {
         // Lines only last one frame, so redraw every frame.
         for (dir, color) in axes {
             window.draw_line(-dir * axis_len, dir * axis_len, color, 0.5, false);
@@ -53,7 +83,7 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet, topo
             window.draw_polyline(ellipse);
         }
 
-        for (start, end) in topology.links(&constellation, time_elapsed) {
+        for (start, end) in topology.links(&constellation, time_elapsed()) {
             let start = start / SCALE;
             let end = end / SCALE;
             window.draw_line(
@@ -67,24 +97,14 @@ async fn visualize_async(constellation: &Constellation<'_>, earth: &Planet, topo
 
         window.draw_point(Vec3 { x: (1.2e7 / SCALE) as f32, y: 0.0, z: 0.0 }, RED, 8.0);
 
-        for (_, sat_pos) in constellation.positions(time_elapsed) {
+        for (_, sat_pos) in constellation.positions(time_elapsed()) {
             let sat_pos = sat_pos / SCALE;
             window.draw_point(Vec3::new(sat_pos.x as f32, sat_pos.y as f32, sat_pos.z as f32), YELLOW, 6.0);
         }
 
-        
-        let time_now = SystemTime::now();
-        let time_delta = time_now
-        .duration_since(ref_time)
-        .expect("Could not get time")
-        .as_secs_f64();
-    
-        time_elapsed +=  TIME_SCALE * time_delta;
-        ref_time = time_now;
-
         // Spin about the world Z (polar) axis: one full turn per sidereal day.
         // Wrap in f64 before casting so the angle keeps f32 precision over long runs.
-        let spin = (TAU * time_elapsed / earth.sr_day).rem_euclid(TAU) as f32;
+        let spin = (TAU * time_elapsed() / earth.sr_day).rem_euclid(TAU) as f32;
         earth_sphere.set_rotation(Quat::from_axis_angle(Vec3::Z, spin) * earth_base_rot);
     }
     

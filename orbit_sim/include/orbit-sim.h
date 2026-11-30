@@ -13,11 +13,21 @@ typedef uint32_t Address32;
 // Initialize rust simulation
 void init_sim(double total_sim_time, double forwaring_table_interval);
 
-// Opens the visualizer window. Blocks until the window is closed.
+// Opens the visualizer window on its own thread and returns immediately.
+// Its time is driven by sync_visualizer_time().
 void start_visualizer(void);
 
-// Sets the visualizer's simulation time (seconds).
-void set_visualizer_time(double time_s);
+// Closes the visualizer window and waits for its thread to finish. Call this before
+// the program exits; exiting while the window is still rendering crashes.
+void stop_visualizer(void);
+
+// Sets the simulation time (seconds) shown by the visualizer and returns the current
+// time scale: simulated seconds per wall-clock second (1.0 = real time, <= 0 = paused).
+// Call it regularly and pace the simulation to the returned value.
+double sync_visualizer_time(double time_s);
+
+// Sets the time scale returned by sync_visualizer_time() (e.g. from a GUI).
+void set_time_scale(double scale);
 
 // One-way latency (milliseconds) of the direct link from `source` to `target`
 // at simulation time `time_s` (seconds). The two nodes must be neighbours.
