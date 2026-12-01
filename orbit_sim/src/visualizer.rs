@@ -4,12 +4,10 @@ use std::{f64::consts::{PI, TAU}, path::Path, sync::atomic::{AtomicBool, AtomicU
 
 use crate::{constellation::{Constellation, SatelliteGroup}, orbits::Planet, topology::Topology, utils::VecDVec3Ext};
 
-/// Metres per render unit.
-const SCALE: f64 = 1e7;
-/// Points sampled along each orbit ellipse.
-const ORBIT_SAMPLES: u32 = 100;
+const SCALE: f64 = 1e7; // Scale of the visualizer
+const ORBIT_SAMPLES: u32 = 100; // Number of samples to use when drawing an orbit
 
-// Simulation time in seconds, stored as f64 bits (0u64 == 0.0f64).
+// Simulation time in seconds. This value is set by the network simulator so that the visualizer represents the simulator state
 static TIME_ELAPSED: AtomicU64 = AtomicU64::new(0);
 
 pub fn time_elapsed() -> f64 {

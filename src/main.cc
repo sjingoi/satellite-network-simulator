@@ -14,13 +14,9 @@
 #include "sat-channel.h"
 #include "sat-net-device.h"
 
-#define MAX_NODES 2000
-// Initial simulated seconds per wall-clock second: 1.0 = real time, 10.0 = 10x faster,
-// 0.5 = half speed. Can be changed at runtime with set_time_scale().
-#define TIME_SCALE 10.0
-// How often (in simulated time) the pacer syncs with the wall clock. Events between
-// two pacer ticks run back to back, so this is the timing granularity.
-#define PACER_STEP_MS 5
+#define MAX_NODES 2000 // Max number of satellites + ground stations we can pull in
+#define TIME_SCALE 10.0 // How fast the simulator runs compared to real time (10.0 => 10x speed)
+#define PACER_STEP_MS 5 // How often to pace ns3 to run in real time and update the visualizer time
 
 using namespace ns3;
 
@@ -43,9 +39,7 @@ void InstallStack(Ptr<Node> node)
     arp->SetTrafficControl(tc);
 }
 
-// Pacing state: wall-clock time `wall` corresponds to simulated time `sim`, and from
-// there the simulation advances `scale` simulated seconds per wall-clock second.
-// Re-anchored whenever the scale changes, so a speed change never makes time jump.
+// ===== Pacer -- lets the simulation run at a custom speed proprtional to real time
 struct PacerAnchor {
     std::chrono::steady_clock::time_point wall;
     double sim;
@@ -58,9 +52,7 @@ static void ReanchorPacer(double scale)
     g_pacer = {std::chrono::steady_clock::now(), Simulator::Now().GetSeconds(), scale};
 }
 
-// Each tick: sleep until the wall clock catches up with the current simulated time,
-// push that time to the visualizer, and adopt whatever time scale it hands back.
-// If the simulation falls behind, the sleep returns immediately and it runs flat out.
+// If the simulator is running ahead of schedule, the pacer will sleep for a bit to let wall time catch up
 void Pace(Time step)
 {
     auto ahead = std::chrono::duration<double>((Simulator::Now().GetSeconds() - g_pacer.sim) / g_pacer.scale);
@@ -69,7 +61,6 @@ void Pace(Time step)
 
     double scale = sync_visualizer_time(Simulator::Now().GetSeconds());
     if (!(scale > 0)) {
-        // Paused (also catches NaN): hold simulated time until the scale is positive again.
         do {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             scale = sync_visualizer_time(Simulator::Now().GetSeconds());
@@ -82,7 +73,7 @@ void Pace(Time step)
     Simulator::Schedule(step, &Pace, step);
 }
 
-// 00:00:XX:XX:XX:XX, where XX:XX:XX:XX is the node's IPv4 address.
+// Helper to easily convert satellite ip addresses to max addresses without an arp table
 Mac48Address MacFromAddress32(Address32 addr)
 {
     const uint8_t bytes[6] = {
@@ -98,6 +89,7 @@ Mac48Address MacFromAddress32(Address32 addr)
     return mac;
 }
 
+// Convert "X.X.X.X" string to 32 bit number
 Address32 stoa(const char *address) {
     return Ipv4Address(address).Get();
 }
@@ -151,16 +143,20 @@ int main(int argc, char *argv[]) {
         .min_range = min_range_m,
         .max_neighbours = max_neighbours,
     };
+
+    // Initialize the Rust simulator with the arguments that were passed in 
     init_sim(sim_time_s, ft_interval_s, constellation_params, topo_params);
+
+    // Get all the nodes from the Rust simulator
     Address32 node_addresses[MAX_NODES];
-    std::unordered_map<Address32, Ptr<Node>> node_by_addr;
+    uint32_t num_nodes = get_all_nodes(node_addresses, MAX_NODES);
     
     Time::SetResolution(ns3::Time::US);
     
-    uint32_t num_nodes = get_all_nodes(node_addresses, MAX_NODES);
-
+    
     NodeContainer nodes;
     nodes.Create(num_nodes);
+    std::unordered_map<Address32, Ptr<Node>> node_by_addr; // Make it easy to reference a node based on it's ip address
 
     auto sat_channel = CreateObject<SatChannel>();
     // csma->SetAttribute("DataRate", StringValue("1Mbps"));
@@ -172,7 +168,7 @@ int main(int argc, char *argv[]) {
     // InternetStackHelper network_stack;
     // network_stack.Install(nodes);
 
-
+    // Add each node to the channel
     for (uint32_t i = 0; i < num_nodes; i++) {
 
         auto node = nodes.Get(i);
@@ -199,17 +195,9 @@ int main(int argc, char *argv[]) {
         uint32_t if_idx = ipv4->AddInterface(dev);
         ipv4->AddAddress(if_idx, iface_addr);
         ipv4->SetUp(if_idx);
-        
-        // auto p = ipv4->GetRoutingProtocol();
-        // auto s = ns3::DynamicCast<Ipv4SatRouting>(p);
-        // s->AddHostRouteTo(Ipv4Address("67.0.0.0"), if_idx);
-        // s->AddHostRouteTo(Ipv4Address("67.0.0.1"), if_idx);
-        // s->AddHostRouteTo(Ipv4Address("67.0.1.0"), if_idx);
     }
 
-    // Ipv4AddressHelper address;
-    // address.SetBase("10.1.1.0", "255.255.255.0");
-    // Ipv4InterfaceContainer interfaces = address.Assign(devices);
+    // ======= Run applications in the simulator
 
     PingHelper ping = PingHelper(Ipv4Address("0.1.0.2"));
     ping.SetAttribute("Count", UintegerValue(10));
@@ -220,14 +208,14 @@ int main(int argc, char *argv[]) {
     app.Start(Seconds(1.0));
     app.Stop(Seconds(350.0));
 
-    // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
-    Simulator::Stop(Seconds(sim_time_s));
-    // Start the pacer and the visualizer right before Run() so both clocks begin together.
-    set_time_scale(TIME_SCALE);
-    ReanchorPacer(TIME_SCALE);
+    // ======= End of simulator applications
+
+    Simulator::Stop(Seconds(sim_time_s)); // Sets the max time the simualtor will run for
+    set_time_scale(TIME_SCALE); // Set the time scale for the visualizer
+    ReanchorPacer(TIME_SCALE); // This is incase we change the time scale in the future
     start_visualizer();
-    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * TIME_SCALE));
-    Simulator::Run();
+    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * TIME_SCALE)); // Schedule the first pacer
+    Simulator::Run(); // Blocks until the simulation is completes
     stop_visualizer();
     Simulator::Destroy();
     return 0;

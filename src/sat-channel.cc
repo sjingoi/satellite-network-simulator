@@ -37,7 +37,7 @@ SatChannel::SatChannel() = default;
 
 SatChannel::~SatChannel() = default;
 
-// 00:00:XX:XX:XX:XX, where XX:XX:XX:XX is the node's IPv4 address.
+// Map ip addresses to map addresses so that we dont need arp
 Mac48Address SatChannel::MacFromAddress32(Address32 addr)
 {
     const uint8_t bytes[6] = {
