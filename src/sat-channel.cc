@@ -136,10 +136,6 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
     DataRate dr(DATA_RATE);
     const Time txTime = dr.CalculateBytesTxTime(packet->GetSize());
     const Time totalDelay = delay + txTime;
-    std::cout << "[SatChannel] scheduling delivery to node "
-              << receiver->GetNode()->GetId()
-              << ", next hop " << Ipv4Address(nextHopIp)
-              << ", delay " << totalDelay << '\n';
 
     Simulator::ScheduleWithContext(
         receiver->GetNode()->GetId(),
