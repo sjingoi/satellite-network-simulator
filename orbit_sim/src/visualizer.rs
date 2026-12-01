@@ -1,8 +1,8 @@
 use glam::{DAffine3, DVec3};
 use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GRAY, GREEN, LIME_GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, renderer::Polyline3d, scene::SceneNode3d, window::Window};
-use std::{f64::consts::{PI, TAU}, path::Path, sync::atomic::{AtomicBool, AtomicU64, Ordering}};
+use std::{collections::{BTreeMap, HashMap, HashSet}, f64::consts::{PI, TAU}, path::Path, sync::{Mutex, atomic::{AtomicBool, AtomicU64, Ordering}}};
 
-use crate::{constellation::{Constellation, SatelliteGroup}, orbits::Planet, topology::Topology, utils::VecDVec3Ext};
+use crate::{constellation::{Address, Constellation, SatelliteGroup}, orbits::Planet, topology::Topology, utils::VecDVec3Ext};
 
 /// Metres per render unit.
 const SCALE: f64 = 1e7;
@@ -31,6 +31,28 @@ pub fn time_scale() -> f64 {
 
 pub fn set_time_scale(scale: f64) {
     TIME_SCALE.store(scale.to_bits(), Ordering::Relaxed);
+}
+
+// Directed links currently carrying a packet, with how many transmissions are in flight on each.
+// Written by ns-3 through `set_link_active`/`set_link_inactive`, read by the render loop.
+static ACTIVE_LINKS: Mutex<BTreeMap<(Address, Address), u32>> = Mutex::new(BTreeMap::new());
+
+pub fn set_link_active(source: Address, destination: Address) {
+    *ACTIVE_LINKS.lock().unwrap().entry((source, destination)).or_insert(0) += 1;
+}
+
+pub fn set_link_inactive(source: Address, destination: Address) {
+    let mut links = ACTIVE_LINKS.lock().unwrap();
+    if let Some(count) = links.get_mut(&(source, destination)) {
+        *count -= 1;
+        if *count == 0 {
+            links.remove(&(source, destination));
+        }
+    }
+}
+
+fn active_links() -> HashSet<(Address, Address)> {
+    ACTIVE_LINKS.lock().unwrap().keys().copied().collect()
 }
 
 // Set from another thread to make the render loop exit and close the window.
@@ -106,8 +128,19 @@ impl Visual for Links<'_, '_> {
     fn render(&self, window: &mut Window, time_sec: f64) {
         // Past the last snapshot, keep showing the last one.
         let i = ((time_sec / self.interval) as usize).min(self.topologies.len() - 1);
-        for (start, end) in self.topologies[i].links(self.planet, self.constellation, time_sec) {
-            window.draw_line(to_render(start), to_render(end), LIME_GREEN, 0.5, false);
+        let positions: HashMap<_, _> = self.constellation.all_positions(self.planet, time_sec).collect();
+        let active = active_links();
+
+        // Every link is drawn; links carrying a packet (in either direction) are red.
+        for (&from, neighbors) in &self.topologies[i].neighbors {
+            for link in neighbors {
+                if from < link.to {
+                    let is_active = active.contains(&(from, link.to)) || active.contains(&(link.to, from));
+                    let color = if is_active { RED } else { GRAY };
+                    let width = if is_active {2.0} else {0.5};
+                    window.draw_line(to_render(positions[&from]), to_render(positions[&link.to]), color, width, false);
+                }
+            }
         }
     }
 }

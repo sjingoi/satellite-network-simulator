@@ -69,6 +69,9 @@ void print_routing_table(Address32 node, double time_s);
 //   get_all_nodes(addrs, n);
 size_t get_all_nodes(Address32 *out, size_t capacity);
 
+void set_link_active(Address32 source, Address32 destination);
+void set_link_inactive(Address32 source, Address32 destination);
+
 #ifdef __cplusplus
 }
 #endif

@@ -361,3 +361,13 @@ pub unsafe extern "C" fn get_all_nodes(out: *mut Address, capacity: usize) -> us
 
     count
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn set_link_active(source: Address, destination: Address) {
+    visualizer::set_link_active(source, destination);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn set_link_inactive(source: Address, destination: Address) {
+    visualizer::set_link_inactive(source, destination);
+}
