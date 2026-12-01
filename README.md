@@ -41,3 +41,13 @@ Launches the simulator.
 ```bash
 bash scripts/run_project.sh
 ```
+
+## Documentation
+This project has 2 main components: the orbital simulator + visualizer and the packet simulator.
+
+### Packet Simulator
+The packet simulator uses ns-3 and has 3 main components: Ipv4SatRouting, SatChannel, and SatNetDevice.
+
+#### Ipv4SatRouting
+
+This component is responsible for 
