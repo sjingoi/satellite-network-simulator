@@ -2,6 +2,8 @@
 
 Satellite network simulation built on **ns-3** (C++) with a **Rust** orbital visualizer.
 
+<img width="606" height="622" alt="Screenshot From 2026-12-01 04-18-05" src="https://github.com/user-attachments/assets/8e8af7aa-780b-4ca7-9389-75e14d9969a6" />
+
 ## Dependencies
 
 Install yourself: C++20 compiler, CMake ≥ 3.22, Ninja, Git, Python 3, Rust ≥ 1.85, OpenGL/X11 dev libraries.
@@ -11,7 +13,8 @@ sudo apt install build-essential cmake ninja-build git python3 \
   libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
-
+<img width="606" alt="Screenshot From 2026-12-01 04-25-09" src="https://github.com/user-attachments/assets/94ae5d9f-ab9e-4804-91f3-236eb627bd91" /> 
+  
 Fetched automatically: ns-3 3.45, Corrosion 0.6.1, `glam`, `kiss3d`.
 
 ## Installation and Usage
@@ -57,6 +60,9 @@ Create a or use an exsiting  list of command line arguments in `run_project.sh` 
 At the start of the program, the simulator will install NS3 apps onto any of the nodes. To add an app, modify the `InstallApps` function in `apps.cc`. The simulator must be recompiled as in step 2.
 
 ## Documentation
+
+<img width="606" alt="image" src="https://github.com/user-attachments/assets/f703de96-8064-4a9a-ac99-5c8f85b03907" />
+
 This project has 4 main components: ns3 packet simulator, orbit simulator, topology/routing, and the visualizer.
 
 ### Packet Simulator
