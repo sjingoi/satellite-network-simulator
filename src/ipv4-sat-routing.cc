@@ -14,6 +14,8 @@
 
 #include <orbit-sim.h>
 
+#include <iostream>
+
 namespace ns3
 {
 
@@ -48,12 +50,19 @@ Ipv4SatRouting::RouteOutput(Ptr<Packet> p,
     Address32 dest_addr = header.GetDestination().Get();
 
     Address32 next_hop_addr = next_hop(local_addr, dest_addr, time);
+
+    Ptr<NetDevice> outputDevice = oif ? oif : m_ipv4->GetNetDevice(1);
+    std::cout << "[RouteOutput] node " << Ipv4Address(local_addr)
+              << " -> destination " << Ipv4Address(dest_addr)
+              << ", next hop " << Ipv4Address(next_hop_addr)
+              << ", device " << outputDevice->GetIfIndex()
+              << ", t=" << time << " s\n";
     
     auto route = Create<Ipv4Route>();
     route->SetGateway(Ipv4Address(next_hop_addr));
     route->SetDestination(Ipv4Address(dest_addr));
     route->SetSource(Ipv4Address(local_addr));
-    route->SetOutputDevice(oif ? oif : m_ipv4->GetNetDevice(1)); // For now we only have one output device   
+    route->SetOutputDevice(outputDevice); // temp
     
     return route;
 }
@@ -78,9 +87,15 @@ Ipv4SatRouting::RouteInput(Ptr<const Packet> p,
     Address32 dest_addr = ipHeader.GetDestination().Get();
     uint32_t iif = m_ipv4->GetInterfaceForDevice(idev);
 
+    std::cout << "[RouteInput] node " << Ipv4Address(local_addr)
+              << " received IPv4 packet " << ipHeader.GetSource()
+              << " -> " << ipHeader.GetDestination()
+              << " on interface " << iif << ", t=" << time << " s\n";
+
     if (dest_addr == local_addr || dest_addr == loopback_addr)
     {
         // This packet is destined for our node, deliver it locally
+        std::cout << "[RouteInput] local delivery at " << Ipv4Address(local_addr) << '\n';
         if (lcb.IsNull()) {
             return false; // Drop packet if callback is invalid
         } else {
@@ -90,6 +105,10 @@ Ipv4SatRouting::RouteInput(Ptr<const Packet> p,
     }  
     
     Address32 next_hop_addr = next_hop(local_addr, dest_addr, time);
+
+    std::cout << "[RouteInput] forwarding at " << Ipv4Address(local_addr)
+              << " toward " << Ipv4Address(dest_addr)
+              << " via next hop " << Ipv4Address(next_hop_addr) << '\n';
     
     auto route = Create<Ipv4Route>();
     route->SetGateway(Ipv4Address(next_hop_addr));

@@ -11,6 +11,8 @@
 
 #include <chrono>
 #include <thread>
+#include "sat-channel.h"
+#include "sat-net-device.h"
 
 #define MAX_NODES 2000
 // Initial simulated seconds per wall-clock second: 1.0 = real time, 10.0 = 10x faster,
@@ -160,9 +162,9 @@ int main(int argc, char *argv[]) {
     NodeContainer nodes;
     nodes.Create(num_nodes);
 
-    auto csma = CreateObject<CsmaChannel>();
-    csma->SetAttribute("DataRate", StringValue("1Mbps"));
-    csma->SetAttribute("Delay", StringValue("5ms"));
+    auto sat_channel = CreateObject<SatChannel>();
+    // csma->SetAttribute("DataRate", StringValue("1Mbps"));
+    // csma->SetAttribute("Delay", StringValue("50ms"));
     // csma.SetChannelAttribute("DataRate", StringValue("1Mbps"));
     // csma.SetChannelAttribute("Delay", StringValue("2ms"));
     // NetDeviceContainer devices = csma->Install(nodes);
@@ -175,20 +177,21 @@ int main(int argc, char *argv[]) {
 
         auto node = nodes.Get(i);
         auto node_addr = node_addresses[i];
+        std::cout << "Node address: "<< node_addr << std::endl;
         node_by_addr[node_addr] = node;
         InstallStack(node);
 
-        auto dev = CreateObject<CsmaNetDevice>();
-        auto queue = CreateObject<DropTailQueue<Packet>>();
+        auto dev = CreateObject<SatNetDevice>();
+        // auto queue = CreateObject<DropTailQueue<Packet>>();
 
         Ipv4InterfaceAddress iface_addr(
             Ipv4Address(node_addr),
             Ipv4Mask("255.255.255.255")
         );
 
-        dev->SetAddress(MacFromAddress32(node_addresses[i]));
-        dev->SetQueue(queue);
-        dev->Attach(csma);
+        dev->SetAddress(SatChannel::MacFromAddress32(node_addresses[i]));
+        // dev->SetQueue(queue);
+        dev->Attach(sat_channel);
         
         node->AddDevice(dev);
 
@@ -196,9 +199,9 @@ int main(int argc, char *argv[]) {
         uint32_t if_idx = ipv4->AddInterface(dev);
         ipv4->AddAddress(if_idx, iface_addr);
         ipv4->SetUp(if_idx);
-
-        auto p = ipv4->GetRoutingProtocol();
-        // auto s = ns3::DynamicCast<Ipv4StaticRouting>(p);
+        
+        // auto p = ipv4->GetRoutingProtocol();
+        // auto s = ns3::DynamicCast<Ipv4SatRouting>(p);
         // s->AddHostRouteTo(Ipv4Address("67.0.0.0"), if_idx);
         // s->AddHostRouteTo(Ipv4Address("67.0.0.1"), if_idx);
         // s->AddHostRouteTo(Ipv4Address("67.0.1.0"), if_idx);
@@ -208,20 +211,14 @@ int main(int argc, char *argv[]) {
     // address.SetBase("10.1.1.0", "255.255.255.0");
     // Ipv4InterfaceContainer interfaces = address.Assign(devices);
 
-    V4TraceRouteHelper traceroute(Ipv4Address("0.1.0.2"));
-    traceroute.SetAttribute("Verbose", BooleanValue(true));
-    traceroute.SetAttribute("MaxHop", UintegerValue(30));
-    traceroute.SetAttribute("ProbeNum", UintegerValue(3));
-    traceroute.SetAttribute("Timeout", TimeValue(Seconds(50)));
+    PingHelper ping = PingHelper(Ipv4Address("0.1.0.2"));
+    ping.SetAttribute("Count", UintegerValue(10));
+    ping.SetAttribute("Interval", TimeValue(Seconds(30)));
 
-    std::cout << "Hello" << std::endl;
-
-    ApplicationContainer app = traceroute.Install(node_by_addr[Ipv4Address("0.1.0.1").Get()]);
+    // auto node_to_ping = node_by_addr.at(node_addresses[0]);
+    ApplicationContainer app = ping.Install(node_by_addr.at(stoa("0.1.0.1")));
     app.Start(Seconds(1.0));
-    app.Stop(Seconds(30.0));
-
-    Ptr<OutputStreamWrapper> stream = Create<OutputStreamWrapper>(&std::cout);
-    traceroute.PrintTraceRouteAt(node_by_addr[Ipv4Address("0.1.0.1").Get()], stream);
+    app.Stop(Seconds(350.0));
 
     // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
     Simulator::Stop(Seconds(sim_time_s));
@@ -235,3 +232,4 @@ int main(int argc, char *argv[]) {
     Simulator::Destroy();
     return 0;
 }
+
