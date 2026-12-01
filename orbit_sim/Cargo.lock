@@ -1317,8 +1317,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 [[package]]
 name = "kiss3d"
 version = "0.47.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be2c1554a0e6d82ce5ffcee8ca60c9b4bdb1ecda9f1d09bfc149c188b906a7ba"
+source = "git+https://github.com/sjingoi/kiss3d?rev=d92b55d8ed26be1627de6633f2b69f696a0044f7#d92b55d8ed26be1627de6633f2b69f696a0044f7"
 dependencies = [
  "android-activity",
  "bitflags 2.13.2",
@@ -1350,8 +1349,7 @@ dependencies = [
 [[package]]
 name = "kiss3d-macro"
 version = "0.36.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc27425855a2a5e82ef4ea715a5c60c809a9db624969f4016a79f10b66430763"
+source = "git+https://github.com/sjingoi/kiss3d?rev=d92b55d8ed26be1627de6633f2b69f696a0044f7#d92b55d8ed26be1627de6633f2b69f696a0044f7"
 dependencies = [
  "proc-macro2",
  "quote",
