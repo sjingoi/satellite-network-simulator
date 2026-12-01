@@ -80,7 +80,6 @@ pub extern "C" fn init_sim(
                 let topo = constellation.topology(&EARTH, time + interval / 2.0, &topo_params);
                 if !topo.all_nodes_reachable() {
                     println!("Topology has disconnected nodes.");
-                    exit(-1);
                 }
                 topo
             })
@@ -138,12 +137,13 @@ fn forwarding_table_file_name(
     t: &TopoParams,
 ) -> String {
     format!(
-        "ft_type{}_{}x{}_pe{}m_ap{}m_range{}-{}m_nb{}_sim{}s_int{}s.csv",
-        c.constellation_type,
+        "ft_{}x{}_pe{}m_ap{}m_argp{}_inc{}_range{}-{}m_nb{}_sim{}s_int{}s.csv",
         c.num_groups,
         c.num_sat_per_group,
         c.perigee_alt,
         c.apogee_alt,
+        c.arg_peri,
+        c.inclication,
         t.min_range,
         t.max_range,
         t.max_neighbours,
@@ -310,7 +310,7 @@ pub extern "C" fn next_hop(node: Address, dest: Address, time_s: f64) -> Address
     // forward_table.print();
     let next_hop = forward_table
         .get(&dest)
-        .expect("Could not find entry in routing table for packet.")
+        .unwrap_or(&&u32::from_be_bytes([0, 255, 255, 255]))// Drop packet (send to 0.255.255.255) if there is no entry
         .clone();
 
     next_hop
