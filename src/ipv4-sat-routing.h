@@ -1,12 +1,3 @@
-/*
- * Copyright (c) 2006 Georgia Tech Research Corporation
- *
- * SPDX-License-Identifier: GPL-2.0-only
- *
- * Author: George F. Riley<riley@ece.gatech.edu>
- *         Gustavo Carneiro <gjc@inescporto.pt>
- */
-
 #ifndef IPV4_SAT_ROUTING_H
 #define IPV4_SAT_ROUTING_H
 
@@ -28,6 +19,9 @@ class Ipv4RoutingTableEntry;
 class Ipv4MulticastRoutingTableEntry;
 class Node;
 
+/**
+ * Routing protocol for satellites. Uses the routing function defined in orbit_sim
+ */
 class Ipv4SatRouting : public Ipv4RoutingProtocol
 {
   public:

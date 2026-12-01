@@ -15,12 +15,10 @@
 #include "sat-channel.h"
 #include "sat-net-device.h"
 
-#define MAX_NODES 2000
-// How often (in simulated time) the pacer syncs with the wall clock. Events between
-// two pacer ticks run back to back, so this is the timing granularity.
-#define PACER_STEP_MS 5
+#define MAX_NODES 2000 // Max number of satellites + ground stations we can pull in
+#define PACER_STEP_MS 5 // How often to pace ns3 to run in real time and update the visualizer time
 
-double time_scale = 10.0;
+double time_scale = 10.0; // How fast the simulator runs compared to real time (10.0 => 10x speed)
 
 using namespace ns3;
 
@@ -43,9 +41,7 @@ void InstallStack(Ptr<Node> node)
     arp->SetTrafficControl(tc);
 }
 
-// Pacing state: wall-clock time `wall` corresponds to simulated time `sim`, and from
-// there the simulation advances `scale` simulated seconds per wall-clock second.
-// Re-anchored whenever the scale changes, so a speed change never makes time jump.
+// ===== Pacer -- lets the simulation run at a custom speed proprtional to real time
 struct PacerAnchor {
     std::chrono::steady_clock::time_point wall;
     double sim;
@@ -58,9 +54,7 @@ static void ReanchorPacer(double scale)
     g_pacer = {std::chrono::steady_clock::now(), Simulator::Now().GetSeconds(), scale};
 }
 
-// Each tick: sleep until the wall clock catches up with the current simulated time,
-// push that time to the visualizer, and adopt whatever time scale it hands back.
-// If the simulation falls behind, the sleep returns immediately and it runs flat out.
+// If the simulator is running ahead of schedule, the pacer will sleep for a bit to let wall time catch up
 void Pace(Time step)
 {
     auto ahead = std::chrono::duration<double>((Simulator::Now().GetSeconds() - g_pacer.sim) / g_pacer.scale);
@@ -69,7 +63,6 @@ void Pace(Time step)
 
     double scale = sync_visualizer_time(Simulator::Now().GetSeconds());
     if (!(scale > 0)) {
-        // Paused (also catches NaN): hold simulated time until the scale is positive again.
         do {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             scale = sync_visualizer_time(Simulator::Now().GetSeconds());
@@ -82,21 +75,6 @@ void Pace(Time step)
     Simulator::Schedule(step, &Pace, step);
 }
 
-// 00:00:XX:XX:XX:XX, where XX:XX:XX:XX is the node's IPv4 address.
-Mac48Address MacFromAddress32(Address32 addr)
-{
-    const uint8_t bytes[6] = {
-        0,
-        0,
-        static_cast<uint8_t>(addr >> 24),
-        static_cast<uint8_t>(addr >> 16),
-        static_cast<uint8_t>(addr >> 8),
-        static_cast<uint8_t>(addr),
-    };
-    Mac48Address mac;
-    mac.CopyFrom(bytes);
-    return mac;
-}
 
 int main(int argc, char *argv[]) {
     // Simulation / routing
@@ -153,20 +131,24 @@ int main(int argc, char *argv[]) {
         .min_range = min_range_m,
         .max_neighbours = max_neighbours,
     };
+
+    // Initialize the Rust simulator with the arguments that were passed in 
     init_sim(sim_time_s, ft_interval_s, constellation_params, topo_params);
+
+    // Get all the nodes from the Rust simulator
     Address32 node_addresses[MAX_NODES];
-    NodeMap node_by_addr;
+    uint32_t num_nodes = get_all_nodes(node_addresses, MAX_NODES);
     
     Time::SetResolution(ns3::Time::US);
     
-    uint32_t num_nodes = get_all_nodes(node_addresses, MAX_NODES);
-
+    
     NodeContainer nodes;
     nodes.Create(num_nodes);
+    NodeMap node_by_addr; // Make it easy to reference a node based on it's ip address
 
     auto sat_channel = CreateObject<SatChannel>();
 
-
+    // Add each node to the channel
     for (uint32_t i = 0; i < num_nodes; i++) {
 
         auto node = nodes.Get(i);
@@ -192,16 +174,18 @@ int main(int argc, char *argv[]) {
         ipv4->SetUp(if_idx);
     }
 
+    // ======= Run applications in the simulator
+
     InstallApps(node_by_addr, sim_time_s);
 
-    // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
-    Simulator::Stop(Seconds(sim_time_s));
-    // Start the pacer and the visualizer right before Run() so both clocks begin together.
-    set_time_scale(time_scale);
-    ReanchorPacer(time_scale);
+    // ======= End of simulator applications
+
+    Simulator::Stop(Seconds(sim_time_s)); // Sets the max time the simualtor will run for
+    set_time_scale(time_scale); // Set the time scale for the visualizer
+    ReanchorPacer(time_scale); // This is incase we change the time scale in the future
     start_visualizer();
-    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * time_scale));
-    Simulator::Run();
+    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * time_scale)); // Schedule the first pacer
+    Simulator::Run(); // Blocks until the simulation is completes
     stop_visualizer();
     Simulator::Destroy();
     return 0;

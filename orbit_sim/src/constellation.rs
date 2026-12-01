@@ -1,9 +1,8 @@
 use std::{
-    collections::HashMap, default, f64::consts::{PI, TAU},
+    collections::HashMap, f64::consts::{PI, TAU},
 };
 
 use glam::DVec3;
-use kiss3d::event::Key::A;
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
@@ -115,7 +114,7 @@ impl<'a> Constellation<'a> {
         })
     }
 
-    /// Position at `time_sec` of the satellite or ground station with `address`.
+    // Position at `time_sec` of the satellite or ground station with `address`.
     pub fn node_position(&self, planet: &Planet, address: Address, time_sec: f64) -> Option<DVec3> {
         if let Some((satellite, orbit)) = self.get_satellite_and_orbit_by_address(address) {
             return Some(satellite.position(orbit, time_sec));
@@ -126,20 +125,20 @@ impl<'a> Constellation<'a> {
             .map(|station| station.position(planet, time_sec))
     }
 
-    /// Iterates over every satellite in the constellation, paired with the orbit it follows.
+    // Get all the satellites in the constellation
     pub fn satellites(&self) -> impl Iterator<Item = (&Orbit<'a>, &Satellite)> + '_ {
         self.groups.iter().flat_map(|group| {
             group.satellites.iter().map(move |satellite| (&group.orbit, satellite))
         })
     }
 
-    /// Address and position of every satellite at `time_sec`.
+    // Get the positions of all the satellites in the constellation
     pub fn positions(&self, time_sec: f64) -> impl Iterator<Item = (Address, DVec3)> + '_ {
         self.satellites()
             .map(move |(orbit, satellite)| (satellite.address, satellite.position(orbit, time_sec)))
     }
 
-    /// Address and position of every ground station at `time_sec`.
+    // Get the positions of stations
     pub fn station_positions<'s>(
         &'s self,
         planet: &'s Planet,
@@ -150,7 +149,7 @@ impl<'a> Constellation<'a> {
             .map(move |station| (station.address, station.position(planet, time_sec)))
     }
 
-    /// Address and position of every node (satellites and ground stations) at `time_sec`.
+    // Positions of stations + satellites
     pub fn all_positions<'s>(
         &'s self,
         planet: &'s Planet,
@@ -159,6 +158,7 @@ impl<'a> Constellation<'a> {
         self.positions(time_sec).chain(self.station_positions(planet, time_sec))
     }
 
+    // Construct the topology of the constellation
     pub fn topology(&self, planet: &Planet, time: f64, params: &TopoParams) -> Topology {
         let max_nbr = params.max_neighbours;
         let satellites: Vec<(Address, DVec3)> = self.positions(time).collect();
@@ -171,8 +171,6 @@ impl<'a> Constellation<'a> {
         let min_range_sqr = params.min_range.powi(2);
         let max_range_sqr = params.max_range.powi(2);
 
-        // Gather every in-range satellite pair, then link them shortest-first so each
-        // satellite's limited neighbour slots go to its closest available peers.
         let mut candidates: Vec<(f64, Address, Address)> = Vec::new();
         for (i, &(a_addr, a_pos)) in satellites.iter().enumerate() {
             for &(b_addr, b_pos) in &satellites[i + 1..] {

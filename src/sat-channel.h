@@ -17,10 +17,7 @@ class Packet;
 class SatNetDevice;
 
 /**
- * A minimal satellite channel for packet-level experiments.
- *
- * Devices attached to this channel can send to a matching destination address.
- * This prototype does not model dynamic connectivity, rate limits, or packet loss.
+ * A minimal satellite channel
  */
 class SatChannel : public Channel
 {
