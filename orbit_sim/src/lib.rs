@@ -1,14 +1,15 @@
-use crate::{constellation::{Address, Constellation}, 
-    orbits::{Planet}
+use crate::{
+    constellation::{Address, Constellation, Station},
+    orbits::Planet,
 };
 
 use std::sync::OnceLock;
 
+mod constellation;
 mod orbits;
+mod topology;
 mod utils;
 mod visualizer;
-mod constellation;
-mod topology;
 
 pub const NUM_GROUPS: u8 = 32;
 pub const NUM_SAT_PER_GROUP: u8 = 64;
@@ -20,11 +21,38 @@ static EARTH: Planet = Planet {
     sr_day: 8.6164091e4,
 };
 
+static STATIONS: [Station; 4] = [
+    // UTSC
+    Station {
+        address: 0x0001_0000,
+        latitude: 43.784423,
+        longtitude: -79.187419,
+    },
+    // Philippines
+    Station {
+        address: 0x0001_0001,
+        latitude: 14.599512,
+        longtitude: 120.984220,
+    },
+    // Romania
+    Station {
+        address: 0x0001_0002,
+        latitude: 44.426767,
+        longtitude: 26.102538,
+    },
+    // Sri Lanka
+    Station {
+        address: 0x0001_0003,
+        latitude: 6.894070,
+        longtitude: 79.902481,
+    },
+];
+
 static CONSTELLATION: OnceLock<Constellation<'static>> = OnceLock::new();
 
 fn constellation() -> &'static Constellation<'static> {
     CONSTELLATION.get_or_init(|| {
-        Constellation::new(&EARTH, NUM_GROUPS, NUM_SAT_PER_GROUP)
+        Constellation::new(&EARTH, STATIONS.to_vec(), NUM_GROUPS, NUM_SAT_PER_GROUP)
     })
 }
 
