@@ -82,11 +82,11 @@ The packet simulator uses ns-3 and has 3 main components: Ipv4SatRouting, SatCha
 
 #### Constellation Topology
 
-As defined in `constellation.rs`, Each constellation is comprised of groups of satellites and ground stations. Each satellite can connect to a fixed number of other satellites, which are the links between satellites. We determine who connects to who at the start of the program by first precomputing the topology of the consteallation during 
+As defined in `constellation.rs`, Each constellation is comprised of groups of satellites and ground stations. Each satellite can connect to a fixed number of other satellites, which are the links between satellites. We determine who connects to who at the start of the program by first precomputing the topology of the consteallation. This is done by iterating through all the satellites and choosing other satellites that are between a minimum and maximum distance. There are several ways we can decide which satellites to choose. Currently, we choose the closest satellties that are between this range.
 
 #### Routing
 
-Once the topology has been defined at each future point in the simulation, the forwarding tables for each of these time intervals are calculated using the forward search algorithm, similar to what was covered in lecture.
+Once the topology has been defined at each future point in the simulation, the forwarding tables for each satellites at each of these time intervals are calculated using the forward search algorithm, similar to what was covered in lecture.
 
 ### Visualizer
 
