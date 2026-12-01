@@ -10,11 +10,41 @@ extern "C" {
 
 typedef uint32_t Address32;
 
-// Opens the visualizer window. Blocks until the window is closed.
+// Mirrors `ConstellationParams` in orbit_sim/src/constellation.rs.
+typedef struct ConstellationParams {
+    uint8_t num_groups;
+    uint8_t num_sat_per_group;
+    uint8_t constellation_type;
+    double perigee_alt; // metres above the planet's surface
+    double apogee_alt;  // metres above the planet's surface
+} ConstellationParams;
+
+// Mirrors `TopoParams` in orbit_sim/src/topology.rs.
+typedef struct TopoParams {
+    double max_range;      // metres
+    double min_range;      // metres
+    size_t max_neighbours; // max links per satellite
+} TopoParams;
+
+// Initialize rust simulation
+void init_sim(double total_sim_time, double forwaring_table_interval,
+              ConstellationParams constellation_params, TopoParams topo_params);
+
+// Opens the visualizer window on its own thread and returns immediately.
+// Its time is driven by sync_visualizer_time().
 void start_visualizer(void);
 
-// Sets the visualizer's simulation time (seconds).
-void set_visualizer_time(double time_s);
+// Closes the visualizer window and waits for its thread to finish. Call this before
+// the program exits; exiting while the window is still rendering crashes.
+void stop_visualizer(void);
+
+// Sets the simulation time (seconds) shown by the visualizer and returns the current
+// time scale: simulated seconds per wall-clock second (1.0 = real time, <= 0 = paused).
+// Call it regularly and pace the simulation to the returned value.
+double sync_visualizer_time(double time_s);
+
+// Sets the time scale returned by sync_visualizer_time() (e.g. from a GUI).
+void set_time_scale(double scale);
 
 // One-way latency (milliseconds) of the direct link from `source` to `target`
 // at simulation time `time_s` (seconds). The two nodes must be neighbours.

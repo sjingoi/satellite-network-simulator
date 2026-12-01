@@ -3,20 +3,26 @@ use std::{
     f64::consts::{PI, TAU},
 };
 
-use glam::{DAffine3, DVec3};
-use kiss3d::{color::GRAY, renderer::Polyline3d};
+use glam::DVec3;
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
-    topology::Topology,
-    utils::VecDVec3Ext,
+    topology::{Link, TopoParams, Topology},
 };
 
-const ORBIT_ALT_METRES: f64 = 400_000.0;
 const ORBIT_INCL_RAD: f64 = 53.25 * PI / 180.0;
-const ORBIT_SAMPLES: u32 = 100;
 
 pub type Address = u32;
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct ConstellationParams {
+    pub num_groups: u8,
+    pub num_sat_per_group: u8,
+    pub constellation_type: u8,
+    pub perigee_alt: f64,
+    pub apogee_alt: f64,
+}
 
 #[derive(Debug)]
 pub struct Satellite {
@@ -68,13 +74,15 @@ pub struct Constellation<'a> {
 }
 
 impl<'a> Constellation<'a> {
-    pub fn new(planet: &'a Planet, stations: Vec<Station>, groups: u8, sats_per_group: u8) -> Self {
+    pub fn new(planet: &'a Planet, stations: Vec<Station>, params: &ConstellationParams) -> Self {
+        let groups = params.num_groups;
+        let sats_per_group = params.num_sat_per_group;
         let groups = (0..groups)
             .map(|group| {
                 let orbit = Orbit::new(
                     planet,
-                    ORBIT_ALT_METRES,
-                    ORBIT_ALT_METRES,
+                    params.perigee_alt,
+                    params.apogee_alt,
                     ORBIT_INCL_RAD,
                     TAU * group as f64 / groups as f64,
                     0.0,
@@ -108,55 +116,61 @@ impl<'a> Constellation<'a> {
         })
     }
 
-    pub fn render_ellipses(&self, scale: f64) -> Vec<Polyline3d> {
-        self.groups
+    /// Position at `time_sec` of the satellite or ground station with `address`.
+    pub fn node_position(&self, planet: &Planet, address: Address, time_sec: f64) -> Option<DVec3> {
+        if let Some((satellite, orbit)) = self.get_satellite_and_orbit_by_address(address) {
+            return Some(satellite.position(orbit, time_sec));
+        }
+        self.stations
             .iter()
-            .map(|group| {
-                let mut verts = group
-                    .orbit
-                    .params
-                    .generate_points(ORBIT_SAMPLES)
-                    .transform(DAffine3::from_scale(DVec3::splat(1.0 / scale)))
-                    .to_f32();
-                verts.push(verts[0]);
-
-                Polyline3d::new(verts)
-                    .with_color(GRAY)
-                    .with_width(0.25)
-                    .with_perspective(false)
-            })
-            .collect()
+            .find(|station| station.address == address)
+            .map(|station| station.position(planet, time_sec))
     }
 
-    pub fn topology(
-        &self,
-        planet: &Planet,
-        time: f64,
-        min_range: f64,
-        max_range: f64,
-        max_nbr: usize,
-    ) -> Topology {
-        let satellites: Vec<(Address, DVec3)> = self
-            .groups
+    /// Iterates over every satellite in the constellation, paired with the orbit it follows.
+    pub fn satellites(&self) -> impl Iterator<Item = (&Orbit<'a>, &Satellite)> + '_ {
+        self.groups.iter().flat_map(|group| {
+            group.satellites.iter().map(move |satellite| (&group.orbit, satellite))
+        })
+    }
+
+    /// Address and position of every satellite at `time_sec`.
+    pub fn positions(&self, time_sec: f64) -> impl Iterator<Item = (Address, DVec3)> + '_ {
+        self.satellites()
+            .map(move |(orbit, satellite)| (satellite.address, satellite.position(orbit, time_sec)))
+    }
+
+    /// Address and position of every ground station at `time_sec`.
+    pub fn station_positions<'s>(
+        &'s self,
+        planet: &'s Planet,
+        time_sec: f64,
+    ) -> impl Iterator<Item = (Address, DVec3)> + 's {
+        self.stations
             .iter()
-            .flat_map(|group| {
-                group.satellites.iter().map(move |satellite| {
-                    (satellite.address, satellite.position(&group.orbit, time))
-                })
-            })
-            .collect();
-        let stations: Vec<(Address, DVec3)> = self
-            .stations
-            .iter()
-            .map(|station| (station.address, station.position(planet, time)))
-            .collect();
-        let mut neighbors: HashMap<Address, Vec<Address>> = satellites
+            .map(move |station| (station.address, station.position(planet, time_sec)))
+    }
+
+    /// Address and position of every node (satellites and ground stations) at `time_sec`.
+    pub fn all_positions<'s>(
+        &'s self,
+        planet: &'s Planet,
+        time_sec: f64,
+    ) -> impl Iterator<Item = (Address, DVec3)> + 's {
+        self.positions(time_sec).chain(self.station_positions(planet, time_sec))
+    }
+
+    pub fn topology(&self, planet: &Planet, time: f64, params: &TopoParams) -> Topology {
+        let max_nbr = params.max_neighbours;
+        let satellites: Vec<(Address, DVec3)> = self.positions(time).collect();
+        let stations: Vec<(Address, DVec3)> = self.station_positions(planet, time).collect();
+        let mut neighbors: HashMap<Address, Vec<Link>> = satellites
             .iter()
             .map(|(address, _)| (*address, Vec::new()))
             .collect();
 
-        let min_range_sqr = min_range.powi(2);
-        let max_range_sqr = max_range.powi(2);
+        let min_range_sqr = params.min_range.powi(2);
+        let max_range_sqr = params.max_range.powi(2);
 
         for (i, &(a_addr, a_pos)) in satellites.iter().enumerate() {
             for &(b_addr, b_pos) in &satellites[i + 1..] {
@@ -166,8 +180,9 @@ impl<'a> Constellation<'a> {
                     && neighbors[&a_addr].len() < max_nbr
                     && neighbors[&b_addr].len() < max_nbr
                 {
-                    neighbors.get_mut(&a_addr).unwrap().push(b_addr);
-                    neighbors.get_mut(&b_addr).unwrap().push(a_addr);
+                    let cost = dist_sqr.sqrt();
+                    neighbors.get_mut(&a_addr).unwrap().push(Link { to: b_addr, cost });
+                    neighbors.get_mut(&b_addr).unwrap().push(Link { to: a_addr, cost });
                 }
             }
         }
@@ -178,9 +193,10 @@ impl<'a> Constellation<'a> {
                 .map(|(address, position)| (*address, stn_pos.distance_squared(*position)))
                 .min_by(|a, b| a.1.total_cmp(&b.1));
 
-            if let Some((sat_addr, _)) = closest {
-                neighbors.entry(*stn_addr).or_default().push(sat_addr);
-                neighbors.get_mut(&sat_addr).unwrap().push(*stn_addr);
+            if let Some((sat_addr, dist_sqr)) = closest {
+                let cost = dist_sqr.sqrt();
+                neighbors.entry(*stn_addr).or_default().push(Link { to: sat_addr, cost });
+                neighbors.get_mut(&sat_addr).unwrap().push(Link { to: *stn_addr, cost });
             }
         }
 

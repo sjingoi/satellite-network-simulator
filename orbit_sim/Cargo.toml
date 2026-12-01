@@ -8,5 +8,10 @@ glam = "0.34.3"
 kiss3d = "0.47"
 rand = "0.10"
 
+# Forked kiss3d (branch `patch`) with a small change that lets the event loop
+# run off the main thread, so the visualizer can run in its own thread.
+[patch.crates-io]
+kiss3d = { git = "https://github.com/sjingoi/kiss3d", rev = "d92b55d8ed26be1627de6633f2b69f696a0044f7" }
+
 [lib]
 crate-type = ["staticlib"]

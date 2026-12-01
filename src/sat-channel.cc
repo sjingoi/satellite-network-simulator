@@ -21,7 +21,7 @@ namespace ns3
 
 NS_OBJECT_ENSURE_REGISTERED(SatChannel);
 
-#define DATA_RATE "10Mbps"
+#define DATA_RATE "10Gbps"
 
 TypeId
 SatChannel::GetTypeId()
