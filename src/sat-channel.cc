@@ -12,6 +12,7 @@
 #include "ns3/data-rate.h"
 
 #include "orbit-sim.h"
+#include "main.h"
 
 #include <algorithm>
 #include <iostream>
@@ -148,7 +149,7 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
 
     // Highlight the link in the visualizer while the packet is on it.
     set_link_active(sourceIp, nextHopIp);
-    Simulator::Schedule(totalDelay + Seconds(3), &set_link_inactive, sourceIp, nextHopIp);
+    Simulator::Schedule(totalDelay + MilliSeconds(200 * time_scale), &set_link_inactive, sourceIp, nextHopIp);
 
     return true;
 }

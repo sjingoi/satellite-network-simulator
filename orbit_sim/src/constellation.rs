@@ -1,16 +1,14 @@
 use std::{
-    collections::HashMap,
-    f64::consts::{PI, TAU},
+    collections::HashMap, default, f64::consts::{PI, TAU},
 };
 
 use glam::DVec3;
+use kiss3d::event::Key::A;
 
 use crate::{
     orbits::{Epoch, Orbit, Planet},
     topology::{Link, TopoParams, Topology},
 };
-
-const ORBIT_INCL_RAD: f64 = 53.25 * PI / 180.0;
 
 pub type Address = u32;
 
@@ -19,9 +17,10 @@ pub type Address = u32;
 pub struct ConstellationParams {
     pub num_groups: u8,
     pub num_sat_per_group: u8,
-    pub constellation_type: u8,
     pub perigee_alt: f64,
     pub apogee_alt: f64,
+    pub arg_peri: f64,    // radians
+    pub inclication: f64, // radians
 }
 
 #[derive(Debug)]
@@ -83,9 +82,9 @@ impl<'a> Constellation<'a> {
                     planet,
                     params.perigee_alt,
                     params.apogee_alt,
-                    ORBIT_INCL_RAD,
+                    params.inclication,
                     TAU * group as f64 / groups as f64,
-                    0.0,
+                    params.arg_peri,
                 );
                 let satellites = (0..sats_per_group)
                     .map(|i| Satellite {
@@ -172,19 +171,27 @@ impl<'a> Constellation<'a> {
         let min_range_sqr = params.min_range.powi(2);
         let max_range_sqr = params.max_range.powi(2);
 
+        // Gather every in-range satellite pair, then link them shortest-first so each
+        // satellite's limited neighbour slots go to its closest available peers.
+        let mut candidates: Vec<(f64, Address, Address)> = Vec::new();
         for (i, &(a_addr, a_pos)) in satellites.iter().enumerate() {
             for &(b_addr, b_pos) in &satellites[i + 1..] {
                 let dist_sqr = a_pos.distance_squared(b_pos);
                 if min_range_sqr <= dist_sqr
                     && dist_sqr <= max_range_sqr
-                    && neighbors[&a_addr].len() < max_nbr
-                    && neighbors[&b_addr].len() < max_nbr
                     && !check_intersect(a_pos, b_pos, planet)
                 {
-                    let cost = dist_sqr.sqrt();
-                    neighbors.get_mut(&a_addr).unwrap().push(Link { to: b_addr, cost });
-                    neighbors.get_mut(&b_addr).unwrap().push(Link { to: a_addr, cost });
+                    candidates.push((dist_sqr, a_addr, b_addr));
                 }
+            }
+        }
+        candidates.sort_unstable_by(|x, y| x.0.total_cmp(&y.0));
+
+        for (dist_sqr, a_addr, b_addr) in candidates {
+            if neighbors[&a_addr].len() < max_nbr && neighbors[&b_addr].len() < max_nbr {
+                let cost = dist_sqr.sqrt();
+                neighbors.get_mut(&a_addr).unwrap().push(Link { to: b_addr, cost });
+                neighbors.get_mut(&b_addr).unwrap().push(Link { to: a_addr, cost });
             }
         }
 

@@ -180,7 +180,7 @@ async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, top
     // Rotating -90° about X sends -Y to +Z, so north points up the Z axis.
     let planet_base_rot = Quat::from_axis_angle(Vec3::X, -std::f32::consts::FRAC_PI_2);
     let mut planet_sphere = scene.add_sphere((planet.radius / SCALE) as f32)
-        .set_texture_from_file(Path::new("assets/EarthColorMap-4k.jpg"), "earth")
+        .set_texture_from_file(Path::new("assets/EarthColorMap-2k.jpg"), "earth")
         .set_rotation(planet_base_rot);
 
     let axes = Axes { len: 150.0 };
