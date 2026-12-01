@@ -39,6 +39,8 @@ void InstallStack(Ptr<Node> node)
     Ptr<ArpL3Protocol> arp = node->GetObject<ArpL3Protocol>();
     Ptr<TrafficControlLayer> tc = node->GetObject<TrafficControlLayer>();
     arp->SetTrafficControl(tc);
+    
+    arp->SetAttribute("RequestJitter", StringValue("ns3::ConstantRandomVariable[Constant=0.0]"));
 }
 
 // ===== Pacer -- lets the simulation run at a custom speed proprtional to real time

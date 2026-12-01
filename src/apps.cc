@@ -3,10 +3,10 @@
 #include <ns3/internet-apps-module.h>
 #include <ns3/internet-module.h>
 
-#define UTSC "0.1.0.0"
-#define MANILA "0.1.0.1"
-#define ROMANIA "0.1.0.2"
-#define SRI_LANKA "0.1.0.3"
+#define UTSC "1.1.0.0"
+#define MANILA "1.1.0.1"
+#define ROMANIA "1.1.0.2"
+#define SRI_LANKA "1.1.0.3"
 
 using namespace ns3;
 
