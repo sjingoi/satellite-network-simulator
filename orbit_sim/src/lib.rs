@@ -361,3 +361,11 @@ pub unsafe extern "C" fn get_all_nodes(out: *mut Address, capacity: usize) -> us
 
     count
 }
+
+void set_link_active(source:  Address, destination: Address) {
+    
+}
+
+void set_link_inactive(source:  Address, destination: Address) {
+    
+}
