@@ -225,7 +225,6 @@ SatNetDevice::ResolveNextHop(Ptr<Packet> packet)
     Ptr<Packet> replyPacket = Create<Packet>();
     replyPacket->AddHeader(reply);
 
-    // Deliver asynchronously so we don't re-enter the ARP/traffic-control send path.
     Simulator::ScheduleNow(&SatNetDevice::ReceiveFromChannel,
                            Ptr<SatNetDevice>(this),
                            replyPacket,
