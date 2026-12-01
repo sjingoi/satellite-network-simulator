@@ -14,7 +14,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 Fetched automatically: ns-3 3.45, Corrosion 0.6.1, `glam`, `kiss3d`.
 
-## Scripts
+## Installation and Usage
 
 Run all scripts from the repository root.
 
@@ -25,6 +25,8 @@ Clones and builds ns-3 into `dependencies/`. Only needed once.
 ```bash
 bash scripts/install_dependencies.sh
 ```
+
+This may take a while so you can go on a nice walk or scroll reels in the meantime
 
 ### 2. Build
 
@@ -42,30 +44,50 @@ Launches the simulator.
 bash scripts/run_project.sh
 ```
 
+### 4. Different Topologies
+
+Create a or use an exsiting  list of command line arguments in `run_project.sh` to define a topology, then pass the command line aruments into the first arguments of the simulator:
+
+```
+"$ROOT/build/sim" "${NAME_OF_TOPOLOGY[@]}" "$@"
+```
+
+### 5. Install Apps
+
+At the start of the program, the simulator will install NS3 apps onto any of the nodes. To add an app, modify the `InstallApps` function in `apps.cc`. The simulator must be recompiled as in step 2.
+
 ## Documentation
-This project has 2 main components: the orbital simulator + visualizer and the packet simulator.
+This project has 4 main components: ns3 packet simulator, orbit simulator, topology/routing, and the visualizer.
 
 ### Packet Simulator
 The packet simulator uses ns-3 and has 3 main components: Ipv4SatRouting, SatChannel, and SatNetDevice.
 
 #### Ipv4SatRouting
 
-`Ipv4SatRouting` implements ns-3's IPv4 routing protocol interface. For outgoing packets, it asks the orbital simulator for the next hop based on the local IPv4 address, final destination, and current simulation time. For incoming packets, it delivers packets addressed to the local node and forwards other packets using the same next-hop calculation. It currently assumes each node has a loopback interface and one satellite interface, with one IPv4 address on the satellite interface. Major functions include:
-- `Ipv4SatRouting::RouteOutput` — selects the next hop for an outgoing IPv4 packet.
-- `Ipv4SatRouting::RouteInput` — delivers packets addressed to the local node or forwards other packets to their next hop.
+`Ipv4SatRouting` extends ns-3's IPv4 routing protocol interface. It asks the Rust orbital simulator for the next hop based on the local IPv4 address, final destination, and current positions derived from the simulation time.
 
 #### SatNetDevice
 
-`SatNetDevice` is the ns-3 network device attached to each simulated node. It provides the device address, accepts packets from IPv4, and passes transmissions to its attached `SatChannel`. It reports point-to-point behavior. We have a deterministic way of deriving the Mac address from the IP address by taking the IP address `XX:XX:XX:XX` and turning it into a Mac address of `00:00:XX:XX:XX:XX`. Thus, this does not use ARP. On reception, it passes the packet to ns-3 through the device's receive callback.
-- `SatNetDevice::Send` / `SendFrom` — pass outgoing packets to the attached channel.
-- `SatNetDevice::ReceiveFromChannel` — passes a received packet up to ns-3 through the receive callback.
+`SatNetDevice` acts as the interface of a node. It provides the device address, accepts packets from the routing protocol, and passes transmissions to its attached `SatChannel`. We do not use ARP. Instead we derive the mac address from the IP address. We are okay with this because if we implemented an actual satellite network, we would pre-compute the arp table without needing the handshake, which behaves identically to our derived mac addresses.
 
 #### SatChannel
 
-`SatChannel` connects the satellite devices. For a transmission, it reads the IPv4 destination from the packet, asks the orbital simulator to select the next hop, and delivers the packet only to the attached device whose address matches that next hop. Delivery is scheduled after the propagation delay reported by the orbital simulator plus the packet's transmission time at a fixed 10 Mbps data rate.
-- `SatChannel::Transmit` — selects the next-hop device and schedules packet delivery after propagation and transmission delay.
-- `SatChannel::Attach` — registers a device with the channel.
+`SatChannel` simulates the links between satellites. Although all satellites share the same `SatChannel`, they are only able to communicate with satellites they are actively connected to based on the network topology determined in the rust code. The propagation delay is calculated for each packet induvidually based on the phyical state of the satellites in the orbit simulator.
 
+### Orbit Simulator
 
+`orbits.rs` handles the fundumental calculations related to orbital mechanics. Most importantly, this module is able to determine positions of objects in orbit given time.
 
-#### 
+### Topology/Routing
+
+#### Constellation Topology
+
+As defined in `constellation.rs`, Each constellation is comprised of groups of satellites and ground stations. Each satellite can connect to a fixed number of other satellites, which are the links between satellites. We determine who connects to who at the start of the program by first precomputing the topology of the consteallation during 
+
+#### Routing
+
+Once the topology has been defined at each future point in the simulation, the forwarding tables for each of these time intervals are calculated using the forward search algorithm, similar to what was covered in lecture.
+
+### Visualizer
+
+The visualizer gets the time as determined by the NS3 packet simulator, satellite positions based on the orbit simulator, and links from the topology. It then uses the kiss3d library to render everything.
