@@ -1,11 +1,3 @@
-//
-// Copyright (c) 2006 Georgia Tech Research Corporation
-//
-// SPDX-License-Identifier: GPL-2.0-only
-//
-// Author: George F. Riley<riley@ece.gatech.edu>
-//         Gustavo Carneiro <gjc@inescporto.pt>
-
 #include "ipv4-sat-routing.h"
 
 #include <ns3/packet.h>

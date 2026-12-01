@@ -11,8 +11,7 @@ namespace ns3
 class SatChannel;
 
 /**
- * A minimal satellite network device. The methods currently provide only
- * placeholder behavior; satellite packet delivery is not implemented yet.
+ * A minimal satellite network device.
  */
 class SatNetDevice : public NetDevice
 {
