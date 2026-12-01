@@ -55,6 +55,9 @@ class SatNetDevice : public NetDevice
     bool SupportsSendFrom() const override;
 
   private:
+  
+    bool ResolveNextHop(Ptr<Packet> packet);
+
     uint32_t m_ifIndex{0};
     Address m_address;
     uint16_t m_mtu{1500};

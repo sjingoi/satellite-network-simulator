@@ -29,7 +29,7 @@ class SatChannel : public Channel
 
     bool Attach(Ptr<SatNetDevice> device);
 
-    /** Send a packet from sender to the device matching destination. */
+    /** Send a packet from sender to the device whose MAC matches destination (the next hop). */
     bool Transmit(Ptr<SatNetDevice> sender,
                   Ptr<Packet> packet,
                   const Address& source,

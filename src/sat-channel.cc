@@ -7,7 +7,6 @@
 #include "ns3/packet.h"
 #include "ns3/simulator.h"
 #include "ns3/ipv4.h"
-#include "ns3/ipv4-header.h"
 #include "ns3/ipv4-l3-protocol.h"
 #include "ns3/data-rate.h"
 
@@ -98,26 +97,12 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
         return false;
     }
 
-    Ipv4Header ipHeader;
-    if (packet->PeekHeader(ipHeader) == 0)
-    {
-        std::cout << "[SatChannel] could not read IPv4 header\n";
-        return false;
-    }
-
-    const Address32 sourceIp = GetSatelliteAddr(sender);
-    const Address32 destinationIp = ipHeader.GetDestination().Get();
-    const double now = Simulator::Now().GetSeconds();
-
-    const Address32 nextHopIp = next_hop(sourceIp, destinationIp, now);
-    const Mac48Address nextHopMac = MacFromAddress32(nextHopIp);
-
     Ptr<SatNetDevice> receiver = nullptr;
     for (const auto& device : m_devices)
     {
         if (device != sender &&
             device->GetNode() &&
-            device->GetAddress() == nextHopMac)
+            device->GetAddress() == destination)
         {
             receiver = device;
             break;
@@ -127,9 +112,13 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
     if (!receiver)
     {
         std::cout << "[SatChannel] no receiver for next hop "
-                  << Ipv4Address(nextHopIp) << '\n';
+                  << Mac48Address::ConvertFrom(destination) << '\n';
         return false;
     }
+
+    const Address32 sourceIp = GetSatelliteAddr(sender);
+    const Address32 nextHopIp = GetSatelliteAddr(receiver);
+    const double now = Simulator::Now().GetSeconds();
 
     // The prog delay will be determined the latency, which is derived from sat distance
     const double propDelayMs = sim_latency_ms(sourceIp, nextHopIp, now);

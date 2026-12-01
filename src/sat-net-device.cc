@@ -2,9 +2,13 @@
 
 #include "sat-channel.h"
 
+#include "ns3/arp-header.h"
+#include "ns3/arp-l3-protocol.h"
+#include "ns3/ipv4-l3-protocol.h"
 #include "ns3/log.h"
 #include "ns3/mac48-address.h"
 #include "ns3/node.h"
+#include "ns3/simulator.h"
 
 #include <iostream>
 #include <string>
@@ -191,7 +195,43 @@ SatNetDevice::SendFrom(Ptr<Packet> packet,
         std::cout << '\n';
         return false;
     }
-    return m_channel->Transmit(this, packet, source, dest, protocolNumber);
+
+    if (protocolNumber == ArpL3Protocol::PROT_NUMBER)
+    {
+        return ResolveNextHop(packet);
+    }
+
+    return m_channel->Transmit(this, packet, m_address, dest, protocolNumber);
+}
+
+// We will simulate a precomputed arp table using the IP -> MAC mapping
+bool
+SatNetDevice::ResolveNextHop(Ptr<Packet> packet)
+{
+    ArpHeader request;
+    if (packet->PeekHeader(request) == 0 || !request.IsRequest())
+    {
+        return false;
+    }
+
+    const Ipv4Address nextHopIp = request.GetDestinationIpv4Address();
+    const Mac48Address nextHopMac = SatChannel::MacFromAddress32(nextHopIp.Get());
+
+    ArpHeader reply;
+    reply.SetReply(nextHopMac,
+                   nextHopIp,
+                   request.GetSourceHardwareAddress(),
+                   request.GetSourceIpv4Address());
+    Ptr<Packet> replyPacket = Create<Packet>();
+    replyPacket->AddHeader(reply);
+
+    // Deliver asynchronously so we don't re-enter the ARP/traffic-control send path.
+    Simulator::ScheduleNow(&SatNetDevice::ReceiveFromChannel,
+                           Ptr<SatNetDevice>(this),
+                           replyPacket,
+                           ArpL3Protocol::PROT_NUMBER,
+                           Address(nextHopMac));
+    return true;
 }
 
 Ptr<Node>
@@ -209,7 +249,7 @@ SatNetDevice::SetNode(Ptr<Node> node)
 bool
 SatNetDevice::NeedsArp() const
 {
-    return false;
+    return true;
 }
 
 void
