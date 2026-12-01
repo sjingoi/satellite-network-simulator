@@ -54,10 +54,6 @@ SatNetDevice::ReceiveFromChannel(Ptr<Packet> packet,
                                 uint16_t protocolNumber,
                                 const Address& source)
 {
-    std::cout << "[SatNetDevice] node "
-              << (m_node ? std::to_string(m_node->GetId()) : std::string("unattached"))
-              << " received " << packet->GetSize() << " bytes from " << source
-              << ", protocol " << protocolNumber << '\n';
     if (!m_receiveCallback.IsNull())
     {
         m_receiveCallback(this, packet, protocolNumber, source);
@@ -195,9 +191,6 @@ SatNetDevice::SendFrom(Ptr<Packet> packet,
         std::cout << '\n';
         return false;
     }
-    std::cout << "[SatNetDevice] node " << m_node->GetId() << " sends "
-              << packet->GetSize() << " bytes to " << dest
-              << ", protocol " << protocolNumber << '\n';
     return m_channel->Transmit(this, packet, source, dest, protocolNumber);
 }
 

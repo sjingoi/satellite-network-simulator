@@ -179,6 +179,7 @@ impl<'a> Constellation<'a> {
                     && dist_sqr <= max_range_sqr
                     && neighbors[&a_addr].len() < max_nbr
                     && neighbors[&b_addr].len() < max_nbr
+                    && !check_intersect(a_pos, b_pos, planet)
                 {
                     let cost = dist_sqr.sqrt();
                     neighbors.get_mut(&a_addr).unwrap().push(Link { to: b_addr, cost });
@@ -188,8 +189,10 @@ impl<'a> Constellation<'a> {
         }
 
         for (stn_addr, stn_pos) in &stations {
+            neighbors.entry(*stn_addr).or_default();
             let closest = satellites
                 .iter()
+                .filter(|(_, position)| stn_pos.dot(*position - *stn_pos) >= 0.0)
                 .map(|(address, position)| (*address, stn_pos.distance_squared(*position)))
                 .min_by(|a, b| a.1.total_cmp(&b.1));
 
@@ -202,4 +205,19 @@ impl<'a> Constellation<'a> {
 
         Topology { neighbors }
     }
+}
+
+fn check_intersect(a: DVec3, b: DVec3, planet: &Planet) -> bool {
+    let dir = b - a;
+    let len_sqr = dir.length_squared();
+    let rad_sqr = planet.radius.powi(2);
+
+    if len_sqr == 0.0 {
+        return a.length_squared() <= rad_sqr;
+    }
+
+    let t = (-a.dot(dir) / len_sqr).clamp(0.0, 1.0);
+    let closest = a + dir * t;
+
+    closest.length_squared() <= rad_sqr
 }
