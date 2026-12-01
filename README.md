@@ -18,10 +18,10 @@ To install and setup `Cargo` in the lab machine, run the following command:
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
-
-<img width="606" alt="Screenshot From 2026-12-01 04-25-09" src="https://github.com/user-attachments/assets/94ae5d9f-ab9e-4804-91f3-236eb627bd91" /> 
   
 Fetched automatically: ns-3 3.45, Corrosion 0.6.1, `glam`, `kiss3d`.
+
+<img width="606" alt="Screenshot From 2026-12-01 04-25-09" src="https://github.com/user-attachments/assets/94ae5d9f-ab9e-4804-91f3-236eb627bd91" /> 
 
 ## Installation and Usage
 
@@ -61,9 +61,9 @@ Create or use an exsiting  list of command line arguments in `run_project.sh` to
 
 At the start of the program, the simulator will install ns-3 apps onto any of the nodes. To add an app, modify the `InstallApps` function in `apps.cc`. The simulator must be recompiled as in Step 2.
 
-## Documentation
-
 <img width="606" alt="image" src="https://github.com/user-attachments/assets/f703de96-8064-4a9a-ac99-5c8f85b03907" />
+
+## Documentation
 
 This project has 4 main components: ns3 packet simulator, orbit simulator, topology/routing, and the visualizer.
 
