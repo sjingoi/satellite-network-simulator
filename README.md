@@ -6,12 +6,13 @@ Satellite network simulation built on **ns-3** (C++) with a **Rust** orbital vis
 
 ## Dependencies
 
-Install yourself: C++20 compiler, CMake ≥ 3.22, Ninja, Git, Python 3, Rust ≥ 1.85, OpenGL/X11 dev libraries.
+Install yourself: C++20 compiler, CMake ≥ 3.22, GNU Make, Git, Python 3, Rust ≥ 1.85, OpenGL/X11 dev libraries.
 
 ```bash
-sudo apt install build-essential cmake ninja-build git python3 \
+sudo apt install build-essential cmake git python3 \
   libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -y
+export PATH="$HOME/.cargo/bin:$PATH"
 ```
 <img width="606" alt="Screenshot From 2026-12-01 04-25-09" src="https://github.com/user-attachments/assets/94ae5d9f-ab9e-4804-91f3-236eb627bd91" /> 
   
