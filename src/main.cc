@@ -8,6 +8,8 @@
 #include <ns3/traffic-control-layer.h>
 
 #include "ipv4-sat-routing.h"
+#include "sat-channel.h"
+#include "sat-net-device.h"
 
 #define MAX_NODES 2000
 
@@ -26,27 +28,8 @@ void InstallStack(Ptr<Node> node)
 
     Ptr<Ipv4SatRouting> rt = CreateObject<Ipv4SatRouting>();
     ipv4->SetRoutingProtocol(rt);
-
-    Ptr<ArpL3Protocol> arp = node->GetObject<ArpL3Protocol>();
-    Ptr<TrafficControlLayer> tc = node->GetObject<TrafficControlLayer>();
-    arp->SetTrafficControl(tc);
 }
 
-// 00:00:XX:XX:XX:XX, where XX:XX:XX:XX is the node's IPv4 address.
-Mac48Address MacFromAddress32(Address32 addr)
-{
-    const uint8_t bytes[6] = {
-        0,
-        0,
-        static_cast<uint8_t>(addr >> 24),
-        static_cast<uint8_t>(addr >> 16),
-        static_cast<uint8_t>(addr >> 8),
-        static_cast<uint8_t>(addr),
-    };
-    Mac48Address mac;
-    mac.CopyFrom(bytes);
-    return mac;
-}
 
 Address32 stoa(const char *address) {
     return Ipv4Address(address).Get();
@@ -64,9 +47,9 @@ int main() {
     NodeContainer nodes;
     nodes.Create(num_nodes);
 
-    auto csma = CreateObject<CsmaChannel>();
-    csma->SetAttribute("DataRate", StringValue("1Mbps"));
-    csma->SetAttribute("Delay", StringValue("50ms"));
+    auto sat_channel = CreateObject<SatChannel>();
+    // csma->SetAttribute("DataRate", StringValue("1Mbps"));
+    // csma->SetAttribute("Delay", StringValue("50ms"));
     // csma.SetChannelAttribute("DataRate", StringValue("1Mbps"));
     // csma.SetChannelAttribute("Delay", StringValue("2ms"));
     // NetDeviceContainer devices = csma->Install(nodes);
@@ -79,21 +62,21 @@ int main() {
 
         auto node = nodes.Get(i);
         auto node_addr = node_addresses[i];
-        std::cout << node_addr << std::endl;
+        std::cout << "Node address: "<< node_addr << std::endl;
         node_by_addr[node_addr] = node;
         InstallStack(node);
 
-        auto dev = CreateObject<CsmaNetDevice>();
-        auto queue = CreateObject<DropTailQueue<Packet>>();
+        auto dev = CreateObject<SatNetDevice>();
+        // auto queue = CreateObject<DropTailQueue<Packet>>();
 
         Ipv4InterfaceAddress iface_addr(
             Ipv4Address(node_addr),
             Ipv4Mask("255.255.255.255")
         );
 
-        dev->SetAddress(MacFromAddress32(node_addresses[i]));
-        dev->SetQueue(queue);
-        dev->Attach(csma);
+        dev->SetAddress(SatChannel::MacFromAddress32(node_addresses[i]));
+        // dev->SetQueue(queue);
+        dev->Attach(sat_channel);
         
         node->AddDevice(dev);
 
@@ -101,9 +84,9 @@ int main() {
         uint32_t if_idx = ipv4->AddInterface(dev);
         ipv4->AddAddress(if_idx, iface_addr);
         ipv4->SetUp(if_idx);
-
-        auto p = ipv4->GetRoutingProtocol();
-        // auto s = ns3::DynamicCast<Ipv4StaticRouting>(p);
+        
+        // auto p = ipv4->GetRoutingProtocol();
+        // auto s = ns3::DynamicCast<Ipv4SatRouting>(p);
         // s->AddHostRouteTo(Ipv4Address("67.0.0.0"), if_idx);
         // s->AddHostRouteTo(Ipv4Address("67.0.0.1"), if_idx);
         // s->AddHostRouteTo(Ipv4Address("67.0.1.0"), if_idx);
@@ -115,7 +98,7 @@ int main() {
     // Ipv4InterfaceContainer interfaces = address.Assign(devices);
 
     PingHelper ping = PingHelper(Ipv4Address("67.0.1.0"));
-    ping.SetAttribute("Count", UintegerValue(6));
+    ping.SetAttribute("Count", UintegerValue(1));
     ping.SetAttribute("Interval", TimeValue(Seconds(1)));
 
     // auto node_to_ping = node_by_addr.at(node_addresses[0]);
@@ -123,9 +106,10 @@ int main() {
     app.Start(Seconds(1.0));
     app.Stop(Seconds(20.0));
 
-    CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
+    // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
     // std::cout << "Latency: " << sim_latency_ms(0, 1, 0) << " ms" << std::endl; // just a quick check to see if latency stuff works
     Simulator::Run();
     Simulator::Destroy();
     return 0;
 }
+
