@@ -105,6 +105,7 @@ int main(int argc, char *argv[]) {
     // Simulation / routing
     double sim_time_s = 500.0;
     double ft_interval_s = 60.0;
+    bool headless = false;
     // Initial simulated seconds per wall-clock second: 1.0 = real time, 10.0 = 10x faster,
     // 0.5 = half speed. Can be changed at runtime with set_time_scale().
     // Constellation shape (uint32_t so CommandLine parses them as numbers, not chars)
@@ -123,6 +124,7 @@ int main(int argc, char *argv[]) {
     cmd.AddValue("simTime", "Total simulation time (s)", sim_time_s);
     cmd.AddValue("timeScale", "Initial simulated seconds per wall-clock second (> 0)", time_scale);
     cmd.AddValue("ftInterval", "Interval between forwarding table recalculations (s)", ft_interval_s);
+    cmd.AddValue("headless", "Run without the visualizer or wall-clock pacing", headless);
     cmd.AddValue("numGroups", "Number of orbital planes (max 255)", num_groups);
     cmd.AddValue("satsPerGroup", "Satellites per orbital plane (max 255)", num_sat_per_group);
     cmd.AddValue("perigee", "Perigee altitude above the surface (m)", perigee_alt_m);
@@ -206,14 +208,17 @@ int main(int argc, char *argv[]) {
 
     // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
     Simulator::Stop(Seconds(sim_time_s));
-    // Start the pacer and the visualizer right before Run() so both clocks begin together.
-    set_time_scale(time_scale);
-    ReanchorPacer(time_scale);
-    start_visualizer();
-    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * time_scale));
+    if (!headless) {
+        // Start the pacer and the visualizer right before Run() so both clocks begin together.
+        set_time_scale(time_scale);
+        ReanchorPacer(time_scale);
+        start_visualizer();
+        Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * time_scale));
+    }
     Simulator::Run();
-    stop_visualizer();
+    if (!headless) {
+        stop_visualizer();
+    }
     Simulator::Destroy();
     return 0;
 }
-

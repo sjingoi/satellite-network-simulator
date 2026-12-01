@@ -12,6 +12,7 @@ cmake -S "$SRC" -B "$SRC/cmake-build" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DNS3_EXAMPLES=OFF \
   -DNS3_TESTS=OFF \
-  -DNS3_WARNINGS_AS_ERRORS=OFF
+  -DNS3_WARNINGS_AS_ERRORS=OFF \
+  "$@"
 cmake --build "$SRC/cmake-build"
 cmake --install "$SRC/cmake-build"

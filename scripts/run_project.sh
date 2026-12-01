@@ -71,4 +71,4 @@ MOLNYA=(
     --maxNeighbours=2
 )
 
-"$ROOT/build/sim" "${LEO_DENSE[@]}" "$@"
+exec "$ROOT/build/sim" "${LEO_DENSE[@]}" "$@"
