@@ -13,7 +13,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(Corrosion)
 
-corrosion_import_crate(MANIFEST_PATH orbit_sim/Cargo.toml)
+corrosion_import_crate(MANIFEST_PATH orbit_sim/Cargo.toml PROFILE release)
 
 find_package(ns3 CONFIG REQUIRED COMPONENTS 
     core
@@ -25,7 +25,7 @@ find_package(ns3 CONFIG REQUIRED COMPONENTS
     internet-apps
 )
 
-add_executable(sim src/main.cc src/ipv4-sat-routing.cc src/sat-net-device.cc src/sat-channel.cc)
+add_executable(sim src/main.cc src/apps.cc src/ipv4-sat-routing.cc src/sat-net-device.cc src/sat-channel.cc)
 
 target_include_directories(sim PRIVATE orbit_sim/include)
 

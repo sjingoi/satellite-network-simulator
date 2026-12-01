@@ -15,3 +15,13 @@ kiss3d = { git = "https://github.com/sjingoi/kiss3d", rev = "d92b55d8ed26be1627d
 
 [lib]
 crate-type = ["staticlib"]
+
+[profile.release]
+opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false
+incremental = false
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"

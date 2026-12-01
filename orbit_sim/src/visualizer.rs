@@ -1,5 +1,5 @@
 use glam::{DAffine3, DVec3};
-use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GRAY, GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, renderer::Polyline3d, scene::SceneNode3d, window::Window};
+use kiss3d::{camera::OrbitCamera3d, color::{GRAY, RED, YELLOW}, glamx::{Quat, Vec3}, renderer::Polyline3d, scene::SceneNode3d, window::Window};
 use std::{collections::{BTreeMap, HashMap, HashSet}, f64::consts::{PI, TAU}, path::Path, sync::{Mutex, atomic::{AtomicBool, AtomicU64, Ordering}}};
 
 use crate::{constellation::{Address, Constellation, SatelliteGroup}, orbits::Planet, topology::Topology, utils::VecDVec3Ext};
@@ -65,19 +65,6 @@ fn to_render(p: DVec3) -> Vec3 {
     Vec3::new(p.x as f32, p.y as f32, p.z as f32)
 }
 
-struct Axes {
-    len: f32,
-}
-
-impl Visual for Axes {
-    fn render(&self, window: &mut Window, _time_sec: f64) {
-        for (dir, color) in [(Vec3::X, RED), (Vec3::Y, GREEN), (Vec3::Z, BLUE)] {
-            window.draw_line(-dir * self.len, dir * self.len, color, 0.5, false);
-        }
-        window.draw_point(to_render(DVec3::new(1.2e7, 0.0, 0.0)), RED, 8.0);
-    }
-}
-
 impl Visual for SatelliteGroup<'_> {
     fn render(&self, window: &mut Window, time_sec: f64) {
         let mut verts = self.orbit.params
@@ -127,7 +114,7 @@ impl Visual for Links<'_, '_> {
                 if from < link.to {
                     let is_active = active.contains(&(from, link.to)) || active.contains(&(link.to, from));
                     let color = if is_active { RED } else { GRAY };
-                    let width = if is_active {2.0} else {0.5};
+                    let width = if is_active {2.0} else {0.25};
                     window.draw_line(to_render(positions[&from]), to_render(positions[&link.to]), color, width, false);
                 }
             }
@@ -170,11 +157,10 @@ async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, top
         .set_texture_from_file(Path::new("assets/EarthColorMap-2k.jpg"), "earth")
         .set_rotation(planet_base_rot);
 
-    let axes = Axes { len: 150.0 };
     let links = Links { planet, topologies, interval: topology_interval, constellation };
     let stations = Stations { planet, constellation };
-    
-    let visuals: [&dyn Visual; 4] = [&axes, &links, constellation, &stations];
+
+    let visuals: [&dyn Visual; 3] = [&links, constellation, &stations];
 
     STOP_REQUESTED.store(false, Ordering::Relaxed);
 

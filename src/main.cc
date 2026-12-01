@@ -7,6 +7,7 @@
 #include <orbit-sim.h>
 #include <ns3/traffic-control-layer.h>
 
+#include "apps.h"
 #include "ipv4-sat-routing.h"
 
 #include <chrono>
@@ -74,10 +75,6 @@ void Pace(Time step)
     Simulator::Schedule(step, &Pace, step);
 }
 
-// Convert "X.X.X.X" string to 32 bit number
-Address32 stoa(const char *address) {
-    return Ipv4Address(address).Get();
-}
 
 int main(int argc, char *argv[]) {
     // Simulation / routing
@@ -147,7 +144,7 @@ int main(int argc, char *argv[]) {
     
     NodeContainer nodes;
     nodes.Create(num_nodes);
-    std::unordered_map<Address32, Ptr<Node>> node_by_addr; // Make it easy to reference a node based on it's ip address
+    NodeMap node_by_addr; // Make it easy to reference a node based on it's ip address
 
     auto sat_channel = CreateObject<SatChannel>();
 
@@ -179,14 +176,7 @@ int main(int argc, char *argv[]) {
 
     // ======= Run applications in the simulator
 
-    PingHelper ping = PingHelper(Ipv4Address("0.1.0.2"));
-    // ping.SetAttribute("Count", UintegerValue(10));
-    ping.SetAttribute("Interval", TimeValue(Seconds(30)));
-
-    // auto node_to_ping = node_by_addr.at(node_addresses[0]);
-    ApplicationContainer app = ping.Install(node_by_addr.at(stoa("0.1.0.1")));
-    app.Start(Seconds(1.0));
-    app.Stop(Seconds(sim_time_s));
+    InstallApps(node_by_addr, sim_time_s);
 
     // ======= End of simulator applications
 
