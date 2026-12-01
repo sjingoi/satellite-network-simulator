@@ -21,7 +21,7 @@ LEO_DENSE=(
 
 LEO=(
     # Simulation / routing
-    --simTime=500
+    --simTime=10000
     --timeScale=30
     --ftInterval=60
     # Constellation shape
@@ -38,7 +38,7 @@ LEO=(
 
 MEO=(
     # Simulation / routing
-    --simTime=500
+    --simTime=10000
     --timeScale=30
     --ftInterval=60
     # Constellation shape
@@ -55,8 +55,8 @@ MEO=(
 
 MOLNYA=(
     # Simulation / routing
-    --simTime=144000
-    --timeScale=1000
+    --simTime=1000000
+    --timeScale=3000
     --ftInterval=60
     # Constellation shape
     --numGroups=3
@@ -71,4 +71,21 @@ MOLNYA=(
     --maxNeighbours=2
 )
 
-"$ROOT/build/sim" "${LEO_DENSE[@]}" "$@"
+GEO=(
+    # Simulation / routing
+    --simTime=1000000
+    --timeScale=3000
+    --ftInterval=60
+    # Constellation shape
+    --numGroups=1
+    --satsPerGroup=3
+    --perigee=35786000
+    --apogee=35786000
+    --inclination=0
+    # Inter-satellite link rules
+    --maxRange=80000000
+    --minRange=0
+    --maxNeighbours=2
+)
+
+"$ROOT/build/sim" "${MEO[@]}" "$@"
