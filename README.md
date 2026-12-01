@@ -15,7 +15,7 @@ Note: All these tools should already be installed in the lab machines, except fo
 
 To install and setup `Cargo` in the lab machine, run the following command:
 ```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -y
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
