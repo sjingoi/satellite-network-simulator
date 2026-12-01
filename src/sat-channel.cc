@@ -150,6 +150,10 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
         protocolNumber,
         source);
 
+    // Highlight the link in the visualizer while the packet is on it.
+    set_link_active(sourceIp, nextHopIp);
+    Simulator::Schedule(totalDelay + Seconds(3), &set_link_inactive, sourceIp, nextHopIp);
+
     return true;
 }
 

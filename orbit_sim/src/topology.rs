@@ -3,12 +3,7 @@ use std::{
     collections::{BinaryHeap, HashMap, HashSet},
 };
 
-use glam::DVec3;
-
-use crate::{
-    constellation::{Address, Constellation},
-    orbits::Planet,
-};
+use crate::constellation::Address;
 
 pub type ForwardingTable = HashMap<Address, Address>;
 
@@ -81,25 +76,6 @@ pub struct Topology {
 }
 
 impl Topology {
-    pub fn links(
-        &self,
-        planet: &Planet,
-        constellation: &Constellation<'_>,
-        time_sec: f64,
-    ) -> Vec<(DVec3, DVec3)> {
-        let positions: HashMap<_, _> = constellation.all_positions(planet, time_sec).collect();
-
-        let mut lines = Vec::new();
-        for (&from, neighbors) in &self.neighbors {
-            for link in neighbors {
-                if from < link.to {
-                    lines.push((positions[&from], positions[&link.to]));
-                }
-            }
-        }
-        lines
-    }
-
     fn nodes(&self) -> HashSet<Address> {
         self.neighbors.keys().cloned().collect::<HashSet<Address>>()
     }
