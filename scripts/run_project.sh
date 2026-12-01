@@ -21,7 +21,7 @@ LEO_DENSE=(
 
 LEO=(
     # Simulation / routing
-    --simTime=10000
+    --simTime=1000
     --timeScale=30
     --ftInterval=60
     # Constellation shape
@@ -38,7 +38,7 @@ LEO=(
 
 MEO=(
     # Simulation / routing
-    --simTime=10000
+    --simTime=1000
     --timeScale=30
     --ftInterval=60
     # Constellation shape
@@ -56,7 +56,7 @@ MEO=(
 MOLNYA=(
     # Simulation / routing
     --simTime=1000000
-    --timeScale=3000
+    --timeScale=30000
     --ftInterval=60
     # Constellation shape
     --numGroups=3
@@ -74,7 +74,7 @@ MOLNYA=(
 GEO=(
     # Simulation / routing
     --simTime=1000000
-    --timeScale=3000
+    --timeScale=30000
     --ftInterval=60
     # Constellation shape
     --numGroups=1
