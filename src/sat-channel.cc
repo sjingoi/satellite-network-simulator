@@ -12,6 +12,7 @@
 #include "ns3/data-rate.h"
 
 #include "orbit-sim.h"
+#include "main.h"
 
 #include <algorithm>
 #include <iostream>
@@ -136,10 +137,6 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
     DataRate dr(DATA_RATE);
     const Time txTime = dr.CalculateBytesTxTime(packet->GetSize());
     const Time totalDelay = delay + txTime;
-    std::cout << "[SatChannel] scheduling delivery to node "
-              << receiver->GetNode()->GetId()
-              << ", next hop " << Ipv4Address(nextHopIp)
-              << ", delay " << totalDelay << '\n';
 
     Simulator::ScheduleWithContext(
         receiver->GetNode()->GetId(),
@@ -149,6 +146,10 @@ SatChannel::Transmit(Ptr<SatNetDevice> sender,
         packet->Copy(),
         protocolNumber,
         source);
+
+    // Highlight the link in the visualizer while the packet is on it.
+    set_link_active(sourceIp, nextHopIp);
+    Simulator::Schedule(totalDelay + MilliSeconds(200 * time_scale), &set_link_inactive, sourceIp, nextHopIp);
 
     return true;
 }
