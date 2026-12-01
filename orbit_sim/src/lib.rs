@@ -8,16 +8,16 @@ use std::{
 };
 
 use crate::{
-    constellation::{Address, Constellation, ConstellationParams},
+    constellation::{Address, Constellation, ConstellationParams, Station},
     orbits::Planet,
     topology::{ForwardingTableCollection, ForwardingTableExt, TopoParams, Topology},
 };
 
+mod constellation;
 mod orbits;
+mod topology;
 mod utils;
 mod visualizer;
-mod constellation;
-mod topology;
 
 const C: f64 = 299_792_458.0;
 
@@ -34,6 +34,33 @@ static EARTH: Planet = Planet {
     sr_day: 8.6164091e4,
 };
 
+static STATIONS: [Station; 4] = [
+    // UTSC
+    Station {
+        address: 0x0001_0000,
+        latitude: 43.784423,
+        longtitude: -79.187419,
+    },
+    // Philippines
+    Station {
+        address: 0x0001_0001,
+        latitude: 14.599512,
+        longtitude: 120.984220,
+    },
+    // Romania
+    Station {
+        address: 0x0001_0002,
+        latitude: 44.426767,
+        longtitude: 26.102538,
+    },
+    // Sri Lanka
+    Station {
+        address: 0x0001_0003,
+        latitude: 6.894070,
+        longtitude: 79.902481,
+    },
+];
+
 #[unsafe(no_mangle)]
 pub extern "C" fn init_sim(
     total_sim_time: f64,
@@ -43,14 +70,14 @@ pub extern "C" fn init_sim(
 ) {
     let interval = *FORWARDING_TABLE_INTERVAL.get_or_init(|| forwaring_table_interval);
     let n_forward_tables = (total_sim_time / interval) as u32 + 1;
-    let constellation = CONSTELLATION.get_or_init(|| Constellation::new(&EARTH, &constellation_params));
+    let constellation = CONSTELLATION.get_or_init(|| Constellation::new(&EARTH, STATIONS.to_vec(), &constellation_params));
 
     // Construct topology
     let topo_over_time = TOPO_OVER_TIME.get_or_init(|| {
         (0..n_forward_tables)
             .map(|i: u32| i as f64 * interval)
             .map(|time| {
-                let topo = constellation.topology(time + interval / 2.0, &topo_params);
+                let topo = constellation.topology(&EARTH, time + interval / 2.0, &topo_params);
                 if !topo.all_nodes_reachable() {
                     println!("Topology has disconnected nodes.");
                     exit(-1);
@@ -246,15 +273,12 @@ pub extern "C" fn sim_latency_ms(source: Address, target: Address, time_s: f64) 
     let constellation = CONSTELLATION
         .get()
         .expect("Init was not called before using lib function");
-    let (source_satellite, source_orbit) = constellation
-        .get_satellite_and_orbit_by_address(source)
+    let source_position = constellation
+        .node_position(&EARTH, source, time_s)
         .expect("source address not found in constellation");
-    let (target_satellite, target_orbit) = constellation
-        .get_satellite_and_orbit_by_address(target)
+    let target_position = constellation
+        .node_position(&EARTH, target, time_s)
         .expect("target address not found in constellation");
-
-    let source_position = source_satellite.position(source_orbit, time_s);
-    let target_position = target_satellite.position(target_orbit, time_s);
 
     let distance_m = source_position.distance(target_position);
     distance_m / C * 1000.0
@@ -322,10 +346,15 @@ pub unsafe extern "C" fn get_all_nodes(out: *mut Address, capacity: usize) -> us
         .get()
         .expect("Init was not called before using lib function");
 
+    let addresses = constellation
+        .satellites()
+        .map(|(_, satellite)| satellite.address)
+        .chain(constellation.stations.iter().map(|station| station.address));
+
     let mut count = 0;
-    for (i, (_, satellite)) in constellation.satellites().enumerate() {
+    for (i, address) in addresses.enumerate() {
         if !out.is_null() && i < capacity {
-            unsafe { out.add(i).write(satellite.address) };
+            unsafe { out.add(i).write(address) };
         }
         count += 1;
     }

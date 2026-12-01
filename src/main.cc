@@ -208,7 +208,7 @@ int main(int argc, char *argv[]) {
     // address.SetBase("10.1.1.0", "255.255.255.0");
     // Ipv4InterfaceContainer interfaces = address.Assign(devices);
 
-    V4TraceRouteHelper traceroute(Ipv4Address("0.0.4.10"));
+    V4TraceRouteHelper traceroute(Ipv4Address("0.1.0.2"));
     traceroute.SetAttribute("Verbose", BooleanValue(true));
     traceroute.SetAttribute("MaxHop", UintegerValue(30));
     traceroute.SetAttribute("ProbeNum", UintegerValue(3));
@@ -216,12 +216,12 @@ int main(int argc, char *argv[]) {
 
     std::cout << "Hello" << std::endl;
 
-    ApplicationContainer app = traceroute.Install(node_by_addr[Ipv4Address("0.0.0.0").Get()]);
+    ApplicationContainer app = traceroute.Install(node_by_addr[Ipv4Address("0.1.0.1").Get()]);
     app.Start(Seconds(1.0));
     app.Stop(Seconds(30.0));
 
     Ptr<OutputStreamWrapper> stream = Create<OutputStreamWrapper>(&std::cout);
-    traceroute.PrintTraceRouteAt(node_by_addr[Ipv4Address("0.0.0.0").Get()], stream);
+    traceroute.PrintTraceRouteAt(node_by_addr[Ipv4Address("0.1.0.1").Get()], stream);
 
     // CsmaHelper().EnablePcap("my-sim", nodes.Get(0)->GetDevice(0), true);
     Simulator::Stop(Seconds(sim_time_s));

@@ -96,6 +96,7 @@ impl Visual for Constellation<'_> {
 /// The links of the topology in effect at the current time, drawn between the current
 /// positions of the satellites they connect. `topologies[i]` covers `[i * interval, (i + 1) * interval)`.
 struct Links<'a, 'p> {
+    planet: &'a Planet,
     topologies: &'a [Topology],
     interval: f64,
     constellation: &'a Constellation<'p>,
@@ -105,8 +106,22 @@ impl Visual for Links<'_, '_> {
     fn render(&self, window: &mut Window, time_sec: f64) {
         // Past the last snapshot, keep showing the last one.
         let i = ((time_sec / self.interval) as usize).min(self.topologies.len() - 1);
-        for (start, end) in self.topologies[i].links(self.constellation, time_sec) {
+        for (start, end) in self.topologies[i].links(self.planet, self.constellation, time_sec) {
             window.draw_line(to_render(start), to_render(end), LIME_GREEN, 0.5, false);
+        }
+    }
+}
+
+/// Ground stations, drawn at their current position on the rotating planet.
+struct Stations<'a, 'p> {
+    planet: &'a Planet,
+    constellation: &'a Constellation<'p>,
+}
+
+impl Visual for Stations<'_, '_> {
+    fn render(&self, window: &mut Window, time_sec: f64) {
+        for (_, position) in self.constellation.station_positions(self.planet, time_sec) {
+            window.draw_point(to_render(position), RED, 10.0);
         }
     }
 }
@@ -136,8 +151,9 @@ async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, top
         .set_rotation(planet_base_rot);
 
     let axes = Axes { len: 150.0 };
-    let links = Links { topologies, interval: topology_interval, constellation };
-    let visuals: [&dyn Visual; 3] = [&axes, &links, constellation];
+    let links = Links { planet, topologies, interval: topology_interval, constellation };
+    let stations = Stations { planet, constellation };
+    let visuals: [&dyn Visual; 4] = [&axes, &links, constellation, &stations];
 
     STOP_REQUESTED.store(false, Ordering::Relaxed);
 
