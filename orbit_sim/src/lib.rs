@@ -36,25 +36,25 @@ static EARTH: Planet = Planet {
 static STATIONS: [Station; 4] = [
     // UTSC
     Station {
-        address: 0x0001_0000,
+        address: 0x0101_0000,
         latitude: 43.784423,
         longtitude: -79.187419,
     },
     // Philippines
     Station {
-        address: 0x0001_0001,
+        address: 0x0101_0001,
         latitude: 14.599512,
         longtitude: 120.984220,
     },
     // Romania
     Station {
-        address: 0x0001_0002,
+        address: 0x0101_0002,
         latitude: 44.426767,
         longtitude: 26.102538,
     },
     // Sri Lanka
     Station {
-        address: 0x0001_0003,
+        address: 0x0101_0003,
         latitude: 6.894070,
         longtitude: 79.902481,
     },

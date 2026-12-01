@@ -87,7 +87,7 @@ impl<'a> Constellation<'a> {
                 );
                 let satellites = (0..sats_per_group)
                     .map(|i| Satellite {
-                        address: u32::from_be_bytes([0, 0, group, i]),
+                        address: u32::from_be_bytes([1, 0, group, i]),
                         epoch: Epoch::new(
                             i as f64 / sats_per_group as f64,
                             orbit.period() * TAU * group as f64 / (sats_per_group as f64).powi(2),
