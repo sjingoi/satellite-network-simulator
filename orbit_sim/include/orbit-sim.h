@@ -14,9 +14,10 @@ typedef uint32_t Address32;
 typedef struct ConstellationParams {
     uint8_t num_groups;
     uint8_t num_sat_per_group;
-    uint8_t constellation_type;
     double perigee_alt; // metres above the planet's surface
     double apogee_alt;  // metres above the planet's surface
+    double arg_peri;    // argument of periapsis (radians)
+    double inclication; // orbital inclination (radians)
 } ConstellationParams;
 
 // Mirrors `TopoParams` in orbit_sim/src/topology.rs.
@@ -68,6 +69,9 @@ void print_routing_table(Address32 node, double time_s);
 //   Address32 *addrs = malloc(n * sizeof(Address32));
 //   get_all_nodes(addrs, n);
 size_t get_all_nodes(Address32 *out, size_t capacity);
+
+void set_link_active(Address32 source, Address32 destination);
+void set_link_inactive(Address32 source, Address32 destination);
 
 #ifdef __cplusplus
 }

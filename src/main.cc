@@ -15,8 +15,9 @@
 #include "sat-net-device.h"
 
 #define MAX_NODES 2000 // Max number of satellites + ground stations we can pull in
-#define TIME_SCALE 10.0 // How fast the simulator runs compared to real time (10.0 => 10x speed)
 #define PACER_STEP_MS 5 // How often to pace ns3 to run in real time and update the visualizer time
+
+double time_scale = 10.0; // How fast the simulator runs compared to real time (10.0 => 10x speed)
 
 using namespace ns3;
 
@@ -98,12 +99,15 @@ int main(int argc, char *argv[]) {
     // Simulation / routing
     double sim_time_s = 500.0;
     double ft_interval_s = 60.0;
+    // Initial simulated seconds per wall-clock second: 1.0 = real time, 10.0 = 10x faster,
+    // 0.5 = half speed. Can be changed at runtime with set_time_scale().
     // Constellation shape (uint32_t so CommandLine parses them as numbers, not chars)
     uint32_t num_groups = 16;
     uint32_t num_sat_per_group = 32;
-    uint32_t constellation_type = 0;
     double perigee_alt_m = 400000.0;
     double apogee_alt_m = 400000.0;
+    double arg_peri_deg = 0.0;
+    double inclination_deg = 53.25;
     // Inter-satellite link rules
     double max_range_m = 1400000.0;
     double min_range_m = 100000.0;
@@ -111,20 +115,22 @@ int main(int argc, char *argv[]) {
 
     CommandLine cmd(__FILE__);
     cmd.AddValue("simTime", "Total simulation time (s)", sim_time_s);
+    cmd.AddValue("timeScale", "Initial simulated seconds per wall-clock second (> 0)", time_scale);
     cmd.AddValue("ftInterval", "Interval between forwarding table recalculations (s)", ft_interval_s);
     cmd.AddValue("numGroups", "Number of orbital planes (max 255)", num_groups);
     cmd.AddValue("satsPerGroup", "Satellites per orbital plane (max 255)", num_sat_per_group);
-    cmd.AddValue("constellationType", "Constellation type (max 255)", constellation_type);
     cmd.AddValue("perigee", "Perigee altitude above the surface (m)", perigee_alt_m);
     cmd.AddValue("apogee", "Apogee altitude above the surface (m)", apogee_alt_m);
+    cmd.AddValue("argPeri", "Argument of periapsis (deg)", arg_peri_deg);
+    cmd.AddValue("inclination", "Orbital inclination (deg)", inclination_deg);
     cmd.AddValue("maxRange", "Maximum inter-satellite link range (m)", max_range_m);
     cmd.AddValue("minRange", "Minimum inter-satellite link range (m)", min_range_m);
     cmd.AddValue("maxNeighbours", "Maximum links per satellite", max_neighbours);
     cmd.Parse(argc, argv);
 
+    NS_ABORT_MSG_IF(!(time_scale > 0), "timeScale must be > 0");
     NS_ABORT_MSG_IF(num_groups == 0 || num_groups > 255, "numGroups must be in 1..255");
     NS_ABORT_MSG_IF(num_sat_per_group == 0 || num_sat_per_group > 255, "satsPerGroup must be in 1..255");
-    NS_ABORT_MSG_IF(constellation_type > 255, "constellationType must be in 0..255");
     NS_ABORT_MSG_IF(perigee_alt_m > apogee_alt_m, "perigee must not exceed apogee");
     NS_ABORT_MSG_IF(min_range_m > max_range_m, "minRange must not exceed maxRange");
     NS_ABORT_MSG_IF(!(sim_time_s > 0) || !(ft_interval_s > 0), "simTime and ftInterval must be positive");
@@ -134,9 +140,10 @@ int main(int argc, char *argv[]) {
     ConstellationParams constellation_params = {
         .num_groups = static_cast<uint8_t>(num_groups),
         .num_sat_per_group = static_cast<uint8_t>(num_sat_per_group),
-        .constellation_type = static_cast<uint8_t>(constellation_type),
         .perigee_alt = perigee_alt_m,
         .apogee_alt = apogee_alt_m,
+        .arg_peri = arg_peri_deg * M_PI / 180.0,
+        .inclication = inclination_deg * M_PI / 180.0,
     };
     TopoParams topo_params = {
         .max_range = max_range_m,
@@ -159,26 +166,16 @@ int main(int argc, char *argv[]) {
     std::unordered_map<Address32, Ptr<Node>> node_by_addr; // Make it easy to reference a node based on it's ip address
 
     auto sat_channel = CreateObject<SatChannel>();
-    // csma->SetAttribute("DataRate", StringValue("1Mbps"));
-    // csma->SetAttribute("Delay", StringValue("50ms"));
-    // csma.SetChannelAttribute("DataRate", StringValue("1Mbps"));
-    // csma.SetChannelAttribute("Delay", StringValue("2ms"));
-    // NetDeviceContainer devices = csma->Install(nodes);
-
-    // InternetStackHelper network_stack;
-    // network_stack.Install(nodes);
 
     // Add each node to the channel
     for (uint32_t i = 0; i < num_nodes; i++) {
 
         auto node = nodes.Get(i);
         auto node_addr = node_addresses[i];
-        std::cout << "Node address: "<< node_addr << std::endl;
         node_by_addr[node_addr] = node;
         InstallStack(node);
 
         auto dev = CreateObject<SatNetDevice>();
-        // auto queue = CreateObject<DropTailQueue<Packet>>();
 
         Ipv4InterfaceAddress iface_addr(
             Ipv4Address(node_addr),
@@ -186,7 +183,6 @@ int main(int argc, char *argv[]) {
         );
 
         dev->SetAddress(SatChannel::MacFromAddress32(node_addresses[i]));
-        // dev->SetQueue(queue);
         dev->Attach(sat_channel);
         
         node->AddDevice(dev);
@@ -200,21 +196,21 @@ int main(int argc, char *argv[]) {
     // ======= Run applications in the simulator
 
     PingHelper ping = PingHelper(Ipv4Address("0.1.0.2"));
-    ping.SetAttribute("Count", UintegerValue(10));
+    // ping.SetAttribute("Count", UintegerValue(10));
     ping.SetAttribute("Interval", TimeValue(Seconds(30)));
 
     // auto node_to_ping = node_by_addr.at(node_addresses[0]);
     ApplicationContainer app = ping.Install(node_by_addr.at(stoa("0.1.0.1")));
     app.Start(Seconds(1.0));
-    app.Stop(Seconds(350.0));
+    app.Stop(Seconds(sim_time_s));
 
     // ======= End of simulator applications
 
     Simulator::Stop(Seconds(sim_time_s)); // Sets the max time the simualtor will run for
-    set_time_scale(TIME_SCALE); // Set the time scale for the visualizer
-    ReanchorPacer(TIME_SCALE); // This is incase we change the time scale in the future
+    set_time_scale(time_scale); // Set the time scale for the visualizer
+    ReanchorPacer(time_scale); // This is incase we change the time scale in the future
     start_visualizer();
-    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * TIME_SCALE)); // Schedule the first pacer
+    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * time_scale)); // Schedule the first pacer
     Simulator::Run(); // Blocks until the simulation is completes
     stop_visualizer();
     Simulator::Destroy();
