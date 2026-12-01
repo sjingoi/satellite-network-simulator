@@ -50,4 +50,22 @@ The packet simulator uses ns-3 and has 3 main components: Ipv4SatRouting, SatCha
 
 #### Ipv4SatRouting
 
-This component is responsible for 
+`Ipv4SatRouting` implements ns-3's IPv4 routing protocol interface. For outgoing packets, it asks the orbital simulator for the next hop based on the local IPv4 address, final destination, and current simulation time. For incoming packets, it delivers packets addressed to the local node and forwards other packets using the same next-hop calculation. It currently assumes each node has a loopback interface and one satellite interface, with one IPv4 address on the satellite interface. Major functions include:
+- `Ipv4SatRouting::RouteOutput` — selects the next hop for an outgoing IPv4 packet.
+- `Ipv4SatRouting::RouteInput` — delivers packets addressed to the local node or forwards other packets to their next hop.
+
+#### SatNetDevice
+
+`SatNetDevice` is the ns-3 network device attached to each simulated node. It provides the device address, accepts packets from IPv4, and passes transmissions to its attached `SatChannel`. It reports point-to-point behavior. We have a deterministic way of deriving the Mac address from the IP address by taking the IP address `XX:XX:XX:XX` and turning it into a Mac address of `00:00:XX:XX:XX:XX`. Thus, this does not use ARP. On reception, it passes the packet to ns-3 through the device's receive callback.
+- `SatNetDevice::Send` / `SendFrom` — pass outgoing packets to the attached channel.
+- `SatNetDevice::ReceiveFromChannel` — passes a received packet up to ns-3 through the receive callback.
+
+#### SatChannel
+
+`SatChannel` connects the satellite devices. For a transmission, it reads the IPv4 destination from the packet, asks the orbital simulator to select the next hop, and delivers the packet only to the attached device whose address matches that next hop. Delivery is scheduled after the propagation delay reported by the orbital simulator plus the packet's transmission time at a fixed 10 Mbps data rate.
+- `SatChannel::Transmit` — selects the next-hop device and schedules packet delivery after propagation and transmission delay.
+- `SatChannel::Attach` — registers a device with the channel.
+
+
+
+#### 
