@@ -5,15 +5,20 @@ Satellite network simulation built on **ns-3** (C++) with a **Rust** orbital vis
 <img width="606" height="622" alt="Screenshot From 2026-12-01 04-18-05" src="https://github.com/user-attachments/assets/8e8af7aa-780b-4ca7-9389-75e14d9969a6" />
 
 ## Dependencies
+Install the following tools first building the project:
+- **C++ build tools:** A C++20 compiler, Make, and CMake 3.22 or newer
+- **Rust toolchain:** Rust 1.97.1 or newer, with Cargo
+- **Other tools:** Bash, Git, and Python 3.
+- **Graphics libraries (Ubuntu/Debian):** `libgl1-mesa-dev`, `libx11-dev`, `libxcursor-dev`, `libxrandr-dev`, `libxi-dev`
 
-Install yourself: C++20 compiler, CMake ≥ 3.22, GNU Make, Git, Python 3, Rust ≥ 1.85, OpenGL/X11 dev libraries.
+Note: All these tools should already be installed in the lab machines, except for `Cargo`.
 
+To install and setup `Cargo` in the lab machine, run the following command:
 ```bash
-sudo apt install build-essential cmake git python3 \
-  libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -y
 export PATH="$HOME/.cargo/bin:$PATH"
 ```
+
 <img width="606" alt="Screenshot From 2026-12-01 04-25-09" src="https://github.com/user-attachments/assets/94ae5d9f-ab9e-4804-91f3-236eb627bd91" /> 
   
 Fetched automatically: ns-3 3.45, Corrosion 0.6.1, `glam`, `kiss3d`.
@@ -22,35 +27,31 @@ Fetched automatically: ns-3 3.45, Corrosion 0.6.1, `glam`, `kiss3d`.
 
 Run all scripts from the repository root.
 
-### 1. Install dependencies
-
-Clones and builds ns-3 into `dependencies/`. Only needed once.
-
+### 1. Install Dependencies
+To download and build `ns-3 3.45`, run the following script:
 ```bash
 bash scripts/install_dependencies.sh
 ```
+*Note: This only needs to be ran once.*
 
-This may take a while so you can go on a nice walk or scroll reels in the meantime
+This may take a while so you can go on a nice walk or scroll reels in the meantime.
 
 ### 2. Build
-
-Compiles the C++ simulator and Rust library into `build/`.
-
+To start the build, run the following script:
 ```bash
 bash scripts/build_project.sh
 ```
+This creates the exectuable at `build/sim`.
 
 ### 3. Run
-
-Launches the simulator.
-
+To run the simulator:
 ```bash
 bash scripts/run_project.sh
 ```
 
 ### 4. Different Topologies
 
-Create a or use an exsiting  list of command line arguments in `run_project.sh` to define a topology, then pass the command line aruments into the first arguments of the simulator:
+Create or use an exsiting  list of command line arguments in `run_project.sh` to define a topology, then pass the command line aruments into the first arguments of the simulator:
 
 ```
 "$ROOT/build/sim" "${NAME_OF_TOPOLOGY[@]}" "$@"
@@ -58,7 +59,7 @@ Create a or use an exsiting  list of command line arguments in `run_project.sh` 
 
 ### 5. Install Apps
 
-At the start of the program, the simulator will install NS3 apps onto any of the nodes. To add an app, modify the `InstallApps` function in `apps.cc`. The simulator must be recompiled as in step 2.
+At the start of the program, the simulator will install ns-3 apps onto any of the nodes. To add an app, modify the `InstallApps` function in `apps.cc`. The simulator must be recompiled as in Step 2.
 
 ## Documentation
 
