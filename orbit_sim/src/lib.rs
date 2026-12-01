@@ -2,7 +2,6 @@ use std::{
     fs::{self, File},
     io::{BufRead, BufReader, BufWriter, Write},
     path::Path,
-    process::exit,
     sync::{Mutex, OnceLock},
     thread::{self, JoinHandle},
 };
@@ -152,8 +151,7 @@ fn forwarding_table_file_name(
     )
 }
 
-/// Reads forwarding tables written by `export_forwarding_tables`. Fails if the file is malformed
-/// or doesn't contain exactly `n_tables` tables.
+/// Reads forwarding tables written by `export_forwarding_tables`
 fn import_forwarding_tables(
     path: &Path,
     interval: f64,
@@ -215,8 +213,6 @@ fn export_forwarding_tables(
 }
 
 #[unsafe(no_mangle)]
-/// Starts the visualizer on its own thread and returns immediately.
-/// Its time comes from `sync_visualizer_time`. Calling it again while the visualizer is already running does nothing.
 pub extern "C" fn start_visualizer() {
     let constellation = CONSTELLATION
         .get()
@@ -239,9 +235,6 @@ pub extern "C" fn start_visualizer() {
     }
 }
 
-/// Closes the visualizer window and waits for its thread to finish.
-/// Call before the program exits: letting the process exit while the window is
-/// still rendering crashes during teardown. Does nothing if it isn't running.
 #[unsafe(no_mangle)]
 pub extern "C" fn stop_visualizer() {
     if let Some(handle) = VISUALIZER_THREAD.lock().unwrap().take() {
@@ -250,24 +243,17 @@ pub extern "C" fn stop_visualizer() {
     }
 }
 
-/// Sets the simulation time (seconds) shown by the visualizer and returns the current
-/// time scale (simulated seconds per wall-clock second). ns-3 calls this every pacer
-/// tick and paces itself to the returned value; <= 0 means paused.
 #[unsafe(no_mangle)]
 pub extern "C" fn sync_visualizer_time(time_s: f64) -> f64 {
     visualizer::set_time_elapsed(time_s);
     visualizer::time_scale()
 }
 
-/// Sets the time scale returned by `sync_visualizer_time`
-/// (1.0 = real time, 10.0 = 10x faster, <= 0 = paused).
 #[unsafe(no_mangle)]
 pub extern "C" fn set_time_scale(scale: f64) {
     visualizer::set_time_scale(scale);
 }
 
-/// One-way latency (ms) of the direct link from `source` to `target` at `time_s` (seconds).
-/// The two nodes must be neighbours.
 #[unsafe(no_mangle)]
 pub extern "C" fn sim_latency_ms(source: Address, target: Address, time_s: f64) -> f64 {
     let constellation = CONSTELLATION
@@ -284,14 +270,11 @@ pub extern "C" fn sim_latency_ms(source: Address, target: Address, time_s: f64) 
     distance_m / C * 1000.0
 }
 
-/// Packet loss of the direct link from `source` to `target` at `time_s` (seconds),
-/// as a fraction from 0.0 (no loss) to 1.0 (all lost). The two nodes must be neighbours.
 #[unsafe(no_mangle)]
 pub extern "C" fn sim_packet_loss(_source: Address, _target: Address, _time_s: f64) -> f64 {
     0.0 // no loss
 }
 
-/// Returns the neighbour of `node` that a packet headed for `dest` should be forwarded to at `time_s` (seconds).
 #[unsafe(no_mangle)]
 pub extern "C" fn next_hop(node: Address, dest: Address, time_s: f64) -> Address {
     let time_interval = FORWARDING_TABLE_INTERVAL.get().expect("Init was not called before using lib function").clone();
@@ -316,7 +299,6 @@ pub extern "C" fn next_hop(node: Address, dest: Address, time_s: f64) -> Address
     next_hop
 }
 
-/// Prints the routing table of `node` at `time_s` (seconds) to stdout.
 #[unsafe(no_mangle)]
 pub extern "C" fn print_routing_table(node: Address, time_s: f64) {
     let time_interval = *FORWARDING_TABLE_INTERVAL.get().expect("Init was not called before using lib function");

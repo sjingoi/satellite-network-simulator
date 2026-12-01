@@ -1,5 +1,5 @@
 use glam::{DAffine3, DVec3};
-use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GRAY, GREEN, LIME_GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, renderer::Polyline3d, scene::SceneNode3d, window::Window};
+use kiss3d::{camera::OrbitCamera3d, color::{BLUE, GRAY, GREEN, RED, YELLOW}, glamx::{Quat, Vec3}, renderer::Polyline3d, scene::SceneNode3d, window::Window};
 use std::{collections::{BTreeMap, HashMap, HashSet}, f64::consts::{PI, TAU}, path::Path, sync::{Mutex, atomic::{AtomicBool, AtomicU64, Ordering}}};
 
 use crate::{constellation::{Address, Constellation, SatelliteGroup}, orbits::Planet, topology::Topology, utils::VecDVec3Ext};
@@ -18,10 +18,8 @@ pub fn set_time_elapsed(t: f64) {
     TIME_ELAPSED.store(t.to_bits(), Ordering::Relaxed);
 }
 
-// Simulated seconds per wall-clock second, stored as f64 bits. ns-3 reads it on every
-// sync and paces itself to match, so changing it (e.g. from a GUI) changes the speed.
-// <= 0 pauses the simulation.
-static TIME_SCALE: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000); // 1.0f64
+// Simulated seconds per wall-clock second
+static TIME_SCALE: AtomicU64 = AtomicU64::new(0x3FF0_0000_0000_0000);
 
 pub fn time_scale() -> f64 {
     f64::from_bits(TIME_SCALE.load(Ordering::Relaxed))
@@ -31,14 +29,11 @@ pub fn set_time_scale(scale: f64) {
     TIME_SCALE.store(scale.to_bits(), Ordering::Relaxed);
 }
 
-// Directed links currently carrying a packet, with how many transmissions are in flight on each.
-// Written by ns-3 through `set_link_active`/`set_link_inactive`, read by the render loop.
+// Make links glow red when in use
 static ACTIVE_LINKS: Mutex<BTreeMap<(Address, Address), u32>> = Mutex::new(BTreeMap::new());
-
 pub fn set_link_active(source: Address, destination: Address) {
     *ACTIVE_LINKS.lock().unwrap().entry((source, destination)).or_insert(0) += 1;
 }
-
 pub fn set_link_inactive(source: Address, destination: Address) {
     let mut links = ACTIVE_LINKS.lock().unwrap();
     if let Some(count) = links.get_mut(&(source, destination)) {
@@ -60,8 +55,7 @@ pub fn request_stop() {
     STOP_REQUESTED.store(true, Ordering::Relaxed);
 }
 
-/// Something that can draw itself into the window. Called once per frame.
-/// Lines and points only last one frame, so `render` must redraw everything each time.
+/// Something that can draw itself into the window.
 pub trait Visual {
     fn render(&self, window: &mut Window, time_sec: f64);
 }
@@ -84,7 +78,6 @@ impl Visual for Axes {
     }
 }
 
-/// The group's orbit ellipse and its satellites.
 impl Visual for SatelliteGroup<'_> {
     fn render(&self, window: &mut Window, time_sec: f64) {
         let mut verts = self.orbit.params
@@ -113,8 +106,7 @@ impl Visual for Constellation<'_> {
     }
 }
 
-/// The links of the topology in effect at the current time, drawn between the current
-/// positions of the satellites they connect. `topologies[i]` covers `[i * interval, (i + 1) * interval)`.
+// Aggregation of all the information needed in rendering the links
 struct Links<'a, 'p> {
     planet: &'a Planet,
     topologies: &'a [Topology],
@@ -143,7 +135,7 @@ impl Visual for Links<'_, '_> {
     }
 }
 
-/// Ground stations, drawn at their current position on the rotating planet.
+// Ground stations, drawn at their current position on the rotating planet.
 struct Stations<'a, 'p> {
     planet: &'a Planet,
     constellation: &'a Constellation<'p>,
@@ -157,8 +149,6 @@ impl Visual for Stations<'_, '_> {
     }
 }
 
-/// Time is driven externally through `set_time_elapsed` (ns-3 syncs it every pacer tick).
-/// `topologies[i]` is the topology from `i * topology_interval` seconds onwards.
 pub fn visualize(constellation: &Constellation<'_>, planet: &Planet, topologies: &[Topology], topology_interval: f64) {
     kiss3d::pollster::block_on(visualize_async(constellation, planet, topologies, topology_interval));
 }
@@ -167,15 +157,14 @@ async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, top
     let mut window = Window::new("Orbit shape").await;
     window.set_ambient(1.0);
 
-    // Start at an angle: with Z as the up axis, an eye directly on +Z would be
-    // looking straight down the rotation axis (a degenerate view).
+    //  Camera initial position
     let mut camera = OrbitCamera3d::new_with_frustum(PI as f32 / 4.0, 0.01, 1000.0, Vec3::new(20.0, -20.0, 15.0), Vec3::ZERO);
-    // Make Z "up" so dragging left/right spins the view around the Z axis.
+    
+    // Make Z the global up direction
     camera.set_up_axis(Vec3::Z);
     let mut scene = SceneNode3d::empty();
 
-    // kiss3d's sphere has its poles on Y, with the image's top row (north) at -Y.
-    // Rotating -90° about X sends -Y to +Z, so north points up the Z axis.
+    // Rotate planet so that the spin axis is along the Z axis
     let planet_base_rot = Quat::from_axis_angle(Vec3::X, -std::f32::consts::FRAC_PI_2);
     let mut planet_sphere = scene.add_sphere((planet.radius / SCALE) as f32)
         .set_texture_from_file(Path::new("assets/EarthColorMap-2k.jpg"), "earth")
@@ -184,6 +173,7 @@ async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, top
     let axes = Axes { len: 150.0 };
     let links = Links { planet, topologies, interval: topology_interval, constellation };
     let stations = Stations { planet, constellation };
+    
     let visuals: [&dyn Visual; 4] = [&axes, &links, constellation, &stations];
 
     STOP_REQUESTED.store(false, Ordering::Relaxed);
@@ -194,8 +184,7 @@ async fn visualize_async(constellation: &Constellation<'_>, planet: &Planet, top
             visual.render(&mut window, time);
         }
 
-        // Spin about the world Z (polar) axis: one full turn per sidereal day.
-        // Wrap in f64 before casting so the angle keeps f32 precision over long runs.
+        // Rotate earth along Z axis
         let spin = (TAU * time / planet.sr_day).rem_euclid(TAU) as f32;
         planet_sphere.set_rotation(Quat::from_axis_angle(Vec3::Z, spin) * planet_base_rot);
     }

@@ -74,22 +74,6 @@ void Pace(Time step)
     Simulator::Schedule(step, &Pace, step);
 }
 
-// Helper to easily convert satellite ip addresses to max addresses without an arp table
-Mac48Address MacFromAddress32(Address32 addr)
-{
-    const uint8_t bytes[6] = {
-        0,
-        0,
-        static_cast<uint8_t>(addr >> 24),
-        static_cast<uint8_t>(addr >> 16),
-        static_cast<uint8_t>(addr >> 8),
-        static_cast<uint8_t>(addr),
-    };
-    Mac48Address mac;
-    mac.CopyFrom(bytes);
-    return mac;
-}
-
 // Convert "X.X.X.X" string to 32 bit number
 Address32 stoa(const char *address) {
     return Ipv4Address(address).Get();
