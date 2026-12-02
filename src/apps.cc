@@ -29,6 +29,9 @@ ApplicationContainer RunTraceroute(Ptr<Node> src, Address32 dst, Time start, Tim
 {
     V4TraceRouteHelper traceroute{Ipv4Address(dst)};
     traceroute.SetAttribute("Verbose", BooleanValue(true));
+    traceroute.SetAttribute("ProbeNum", UintegerValue(1));
+    traceroute.SetAttribute("MaxHop", UintegerValue(100));
+
     ApplicationContainer app = traceroute.Install(src);
 
     Ptr<OutputStreamWrapper> stream = Create<OutputStreamWrapper>(&std::cout);
@@ -43,16 +46,9 @@ void InstallApps(const NodeMap &node_by_addr, double sim_time_s)
 {
     Time stop = Seconds(sim_time_s);
 
-    // MANILA ground station pings ROMANIA ground station
-    RunPing(node_by_addr.at(stoa(MANILA)), stoa(ROMANIA), Seconds(30), Seconds(1.0), stop);
-    
-    // SRI_LANKA ground station pings MANILA ground station
-    RunPing(node_by_addr.at(stoa(SRI_LANKA)), stoa(MANILA), Seconds(30), Seconds(11.0), stop);
+    RunPing(node_by_addr.at(stoa(MANILA)), stoa(ROMANIA), Seconds(2), Seconds(1), stop);
 
-    // Run traceroute between UTSC and SRI_LANKA 10 times every 100 seconds
-    for (int i = 0; i < 10; i ++) {
-        RunTraceroute(node_by_addr.at(stoa(UTSC)), stoa(SRI_LANKA), Seconds(5.0 + i * 100), stop);
-    }
+    // RunTraceroute(node_by_addr.at(stoa(SRI_LANKA)), stoa(UTSC), Seconds(2), stop);
 
     // Add more apps here
 }

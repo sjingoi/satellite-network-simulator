@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LEO_DENSE=(
     # Simulation / routing
     --simTime=1000
-    --timeScale=30
+    --timeScale=1.0
     --ftInterval=60
     # Constellation shape
     --numGroups=32
@@ -22,7 +22,7 @@ LEO_DENSE=(
 LEO=(
     # Simulation / routing
     --simTime=1000
-    --timeScale=30
+    --timeScale=1.0
     --ftInterval=60
     # Constellation shape
     --numGroups=16
@@ -39,7 +39,7 @@ LEO=(
 MEO=(
     # Simulation / routing
     --simTime=1000
-    --timeScale=30
+    --timeScale=1.0
     --ftInterval=60
     # Constellation shape
     --numGroups=8
@@ -56,7 +56,7 @@ MEO=(
 MOLNYA=(
     # Simulation / routing
     --simTime=1000000
-    --timeScale=30000
+    --timeScale=1.0
     --ftInterval=60
     # Constellation shape
     --numGroups=3
@@ -74,7 +74,7 @@ MOLNYA=(
 GEO=(
     # Simulation / routing
     --simTime=1000000
-    --timeScale=30000
+    --timeScale=1.0
     --ftInterval=60
     # Constellation shape
     --numGroups=1
@@ -88,4 +88,4 @@ GEO=(
     --maxNeighbours=2
 )
 
-"$ROOT/build/sim" "${MEO[@]}" "$@"
+"$ROOT/build/sim" "${MOLNYA[@]}" "$@"

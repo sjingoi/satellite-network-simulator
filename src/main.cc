@@ -186,7 +186,7 @@ int main(int argc, char *argv[]) {
     set_time_scale(time_scale); // Set the time scale for the visualizer
     ReanchorPacer(time_scale); // This is incase we change the time scale in the future
     start_visualizer();
-    Simulator::ScheduleNow(&Pace, MilliSeconds(PACER_STEP_MS * time_scale)); // Schedule the first pacer
+    Simulator::ScheduleNow(&Pace, MicroSeconds(PACER_STEP_MS * time_scale * 1000)); // Schedule the first pacer
     Simulator::Run(); // Blocks until the simulation is completes
     stop_visualizer();
     Simulator::Destroy();
